@@ -1,5 +1,5 @@
 import { toDay, toIso, weekday } from './dates';
-import type { Assessment, Profile, Settings } from './model';
+import type { Exam, Profile, Settings } from './model';
 import { scoreSchedule, type Score } from './score';
 
 export interface Move {
@@ -10,73 +10,85 @@ export interface Move {
 
 export interface Plan {
   moves: Move[];
-  assessments: Assessment[];
+  exams: Exam[];
   score: Score;
+  /** The schedule's cost plus the extra cost of new clashes. Lower is better. */
+  cost: number;
 }
 
 export interface OptimizeInput {
-  assessments: Assessment[];
+  exams: Exam[];
   profiles: Profile[];
   settings: Settings;
-  /** Assessments the instructor said cannot move. */
+  /** Every date an exam may be held on. */
+  examDays: string[];
+  /** Exams that cannot move, for example because a room is booked. */
   locked?: ReadonlySet<string>;
+  /** Reject any plan that gives a student more clashes than before. */
+  noNewClashes?: boolean;
   maxMoves?: number;
   /** How many partial plans survive each round. Higher is slower but more thorough. */
   beamWidth?: number;
 }
 
-/** First and last day of the schedule. Moves never leave this range. */
-export function scheduleRange(assessments: Assessment[]): { first: number; last: number } {
-  const days = assessments.map((a) => toDay(a.date));
-  return { first: Math.min(...days), last: Math.max(...days) };
-}
-
-export function candidateDates(
-  assessment: Assessment,
-  range: { first: number; last: number },
-  settings: Settings,
-): string[] {
-  const origin = toDay(assessment.date);
-  const first = assessment.earliest
-    ? Math.max(range.first, toDay(assessment.earliest))
-    : range.first;
-  const dates: string[] = [];
-  for (let day = origin - settings.maxShift; day <= origin + settings.maxShift; day++) {
-    if (day === origin || day < first || day > range.last) continue;
-    if (assessment.meetingDays.includes(weekday(day))) dates.push(toIso(day));
+/**
+ * The exam period: every date from the first exam to the last, skipping weekdays
+ * that hold no exam at all. That leaves out the weekend wherever the university is.
+ */
+export function examPeriod(exams: Exam[]): string[] {
+  const days = exams.map((e) => toDay(e.date));
+  const weekdays = new Set(days.map(weekday));
+  const period: string[] = [];
+  for (let day = Math.min(...days); day <= Math.max(...days); day++) {
+    if (weekdays.has(weekday(day))) period.push(toIso(day));
   }
-  return dates;
+  return period;
 }
 
-export const moveAssessment = (assessments: Assessment[], id: string, date: string): Assessment[] =>
-  assessments.map((a) => (a.id === id ? { ...a, date } : a));
+/** ISO dates sort correctly as text, so they can be compared directly. */
+export const candidateDates = (exam: Exam, examDays: string[]): string[] =>
+  examDays.filter((date) => date !== exam.date && (!exam.earliest || date >= exam.earliest));
+
+export const moveExam = (exams: Exam[], id: string, date: string): Exam[] =>
+  exams.map((a) => (a.id === id ? { ...a, date } : a));
+
+/** Clashes students have now but did not have before, and how many students have them. */
+export function newClashes(before: Score, after: Score, profiles: Profile[]) {
+  let clashes = 0;
+  let students = 0;
+  profiles.forEach((profile, i) => {
+    const added = after.profileClashes[i] - before.profileClashes[i];
+    if (added <= 0) return;
+    clashes += added * profile.count;
+    students += profile.count;
+  });
+  return { clashes, students };
+}
 
 /**
  * Beam search over sets of moves.
  *
  * plans[k] is the best plan found with k moves; plans[0] is the schedule as given.
- * The list ends once one more move stops helping. A plan is rejected if it gives any
- * student more clashes than they started with, so nobody pays for someone else's fix.
+ * The list ends once one more move stops helping. Giving a student a clash they did not
+ * have costs extra, and noNewClashes forbids it.
  */
 export function optimize({
-  assessments,
+  exams,
   profiles,
   settings,
+  examDays,
   locked = new Set(),
+  noNewClashes = false,
   maxMoves = 5,
   beamWidth = 12,
 }: OptimizeInput): Plan[] {
-  const start: Plan = {
-    moves: [],
-    assessments,
-    score: scoreSchedule(assessments, profiles, settings),
-  };
-  if (assessments.length === 0) return [start];
+  const startScore = scoreSchedule(exams, profiles, settings);
+  const start: Plan = { moves: [], exams, score: startScore, cost: startScore.cost };
+  if (exams.length === 0) return [start];
 
-  const range = scheduleRange(assessments);
-  const options = assessments
+  const options = exams
     .filter((a) => !locked.has(a.id))
-    .map((a) => ({ id: a.id, from: a.date, dates: candidateDates(a, range, settings) }));
+    .map((a) => ({ id: a.id, from: a.date, dates: candidateDates(a, examDays) }));
 
   const plans = [start];
   let beam = [start];
@@ -93,16 +105,22 @@ export function optimize({
           const key = JSON.stringify(moves.map((m) => [m.id, m.to]).sort());
           if (next.has(key)) continue;
 
-          const moved = moveAssessment(plan.assessments, id, to);
+          const moved = moveExam(plan.exams, id, to);
           const score = scoreSchedule(moved, profiles, settings);
-          const hurtsSomeone = score.profileClashes.some((c, i) => c > start.score.profileClashes[i]);
-          if (!hurtsSomeone) next.set(key, { moves, assessments: moved, score });
+          const added = newClashes(startScore, score, profiles).clashes;
+          if (noNewClashes && added > 0) continue;
+          next.set(key, {
+            moves,
+            exams: moved,
+            score,
+            cost: score.cost + added * settings.newClashCost,
+          });
         }
       }
     }
 
-    beam = [...next.values()].sort((a, b) => a.score.cost - b.score.cost).slice(0, beamWidth);
-    if (beam.length === 0 || beam[0].score.cost >= plans[depth - 1].score.cost - 1e-9) break;
+    beam = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, beamWidth);
+    if (beam.length === 0 || beam[0].cost >= plans[depth - 1].cost - 1e-9) break;
     plans.push(beam[0]);
   }
 

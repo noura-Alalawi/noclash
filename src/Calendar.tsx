@@ -1,31 +1,33 @@
 import type { CSSProperties } from 'react';
 import { formatDate, toDay, toIso, weekday } from './core/dates';
-import type { Assessment } from './core/model';
+import type { Exam } from './core/model';
 
 const NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 interface Props {
-  assessments: Assessment[];
-  original: Assessment[];
-  range: { first: number; last: number };
+  exams: Exam[];
+  original: Exam[];
+  examDays: string[];
   studentCount: number;
   clashesByDay: Map<number, number>;
   locked: ReadonlySet<string>;
-  selected: Assessment | null;
-  /** Dates the selected assessment could take -> students who would still clash. */
+  selected: Exam | null;
+  /** Dates the selected exam could take -> students who would still clash. */
   options: Map<string, number>;
   onSelect: (id: string) => void;
   onMove: (date: string) => void;
 }
 
 export function Calendar(props: Props) {
-  const { assessments, original, range, studentCount, clashesByDay, locked, selected, options } = props;
+  const { exams, original, examDays, studentCount, clashesByDay, locked, selected, options } = props;
 
-  // Hide weekdays nobody teaches on, so the grid fits both Sunday and Monday week starts.
-  const used = new Set(original.flatMap((a) => [...a.meetingDays, weekday(toDay(a.date))]));
+  // Hide weekdays without exams, so the grid fits both Sunday and Monday week starts.
+  const used = new Set(examDays.map((date) => weekday(toDay(date))));
   const columns = NAMES.map((_, i) => i).filter((i) => used.has(i));
-  const firstSunday = range.first - weekday(range.first);
-  const weeks = Math.floor((range.last - firstSunday) / 7) + 1;
+  const first = toDay(examDays[0]);
+  const last = toDay(examDays[examDays.length - 1]);
+  const firstSunday = first - weekday(first);
+  const weeks = Math.floor((last - firstSunday) / 7) + 1;
 
   return (
     <div className="calendar" style={{ '--columns': columns.length } as CSSProperties}>
@@ -41,7 +43,7 @@ export function Calendar(props: Props) {
             const iso = toIso(day);
             const clashing = clashesByDay.get(day) ?? 0;
             const option = options.get(iso);
-            const outside = day < range.first || day > range.last;
+            const outside = day < first || day > last;
             return (
               <div
                 key={c}
@@ -54,7 +56,7 @@ export function Calendar(props: Props) {
                   <span>{formatDate(iso).replace(/^\w+,? /, '')}</span>
                   {clashing > 0 && <b>{clashing}</b>}
                 </div>
-                {assessments
+                {exams
                   .filter((a) => a.date === iso)
                   .map((a) => {
                     const moved = original.find((o) => o.id === a.id)!.date !== a.date;
@@ -75,7 +77,7 @@ export function Calendar(props: Props) {
                   })}
                 {option !== undefined && (
                   <button className="move-here" onClick={() => props.onMove(iso)}>
-                    Move here, {option} clash
+                    Move here, {option} left
                   </button>
                 )}
               </div>
@@ -84,7 +86,7 @@ export function Calendar(props: Props) {
         </div>
       ))}
       <p className="key">
-        <i /> The red level shows the share of students with two assessments that day.
+        <i /> The red level shows the share of students with two exams that day.
       </p>
     </div>
   );

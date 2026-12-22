@@ -1,5 +1,4 @@
-/** Weekday numbers follow JavaScript: 0 = Sunday ... 6 = Saturday. */
-export interface Assessment {
+export interface Exam {
   id: string;
   course: string;
   title: string;
@@ -9,9 +8,7 @@ export interface Assessment {
   studyHours: number;
   /** How many calendar days before the date that preparation is spread over. */
   prepDays: number;
-  /** Weekdays the course meets. An assessment can only move to one of these. */
-  meetingDays: number[];
-  /** If set, never move it before this ISO date, because the material is not taught yet. */
+  /** If set, never move it before this ISO date, so students keep the study time they planned. */
   earliest?: string;
 }
 
@@ -31,14 +28,14 @@ export interface Settings {
   dailyCapacity: number;
   /** How many overload hours one same-day clash is worth. */
   clashCost: number;
-  /** Furthest an assessment may move, in calendar days. */
-  maxShift: number;
+  /** Extra cost of a clash a student did not have before, so new clashes are a last resort. */
+  newClashCost: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  dailyCapacity: 4,
+  dailyCapacity: 6,
   clashCost: 8,
-  maxShift: 7,
+  newClashCost: 16,
 };
 
 export function buildProfiles(enrollments: Enrollment[]): Profile[] {

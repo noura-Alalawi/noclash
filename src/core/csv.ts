@@ -1,7 +1,5 @@
 import { isIsoDate } from './dates';
-import type { Assessment, Enrollment } from './model';
-
-const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+import type { Exam, Enrollment } from './model';
 
 function splitLine(line: string): string[] {
   const cells: string[] = [];
@@ -39,11 +37,11 @@ function readRows(text: string, required: string[], file: string) {
   return rows;
 }
 
-export function parseAssessments(text: string): Assessment[] {
-  const columns = ['course', 'title', 'date', 'study_hours', 'prep_days', 'meeting_days'];
-  return readRows(text, columns, 'The assessments file').map(({ row, line }) => {
+export function parseExams(text: string): Exam[] {
+  const columns = ['course', 'title', 'date', 'study_hours', 'prep_days'];
+  return readRows(text, columns, 'The exams file').map(({ row, line }) => {
     const fail = (problem: string): never => {
-      throw new Error(`Assessments file, line ${line}: ${problem}`);
+      throw new Error(`Exams file, line ${line}: ${problem}`);
     };
     if (!row.course) fail('course is empty.');
     if (!isIsoDate(row.date)) fail(`"${row.date}" is not a date like 2027-02-14.`);
@@ -53,19 +51,13 @@ export function parseAssessments(text: string): Assessment[] {
     if (!(Number.isInteger(prepDays) && prepDays >= 1 && prepDays <= 60)) {
       fail('prep_days must be a whole number from 1 to 60.');
     }
-    const meetingDays = row.meeting_days.split(/[\s|/;]+/).map((name) => {
-      const index = WEEKDAYS.indexOf(name.slice(0, 3).toLowerCase());
-      if (index < 0) fail(`"${name}" is not a weekday. Write days like Sun|Tue.`);
-      return index;
-    });
     return {
       id: `a${line}`,
       course: row.course,
-      title: row.title || 'Assessment',
+      title: row.title || 'Final',
       date: row.date,
       studyHours,
       prepDays,
-      meetingDays,
     };
   });
 }

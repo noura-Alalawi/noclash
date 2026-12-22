@@ -2,15 +2,16 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar } from './Calendar';
 import { ImportDialog } from './ImportDialog';
 import { formatDate } from './core/dates';
-import { buildProfiles, DEFAULT_SETTINGS, type Assessment, type Enrollment, type Profile } from './core/model';
-import { candidateDates, moveAssessment, optimize, scheduleRange } from './core/optimize';
-import { SAMPLE_ASSESSMENTS, SAMPLE_ENROLLMENTS } from './core/sample';
+import { buildProfiles, DEFAULT_SETTINGS, type Exam, type Enrollment, type Profile } from './core/model';
+import { candidateDates, examPeriod, moveExam, newClashes, optimize } from './core/optimize';
+import { SAMPLE_EXAMS, SAMPLE_ENROLLMENTS } from './core/sample';
 import { scoreSchedule } from './core/score';
 
 const settings = DEFAULT_SETTINGS;
+const students = (n: number) => (n === 1 ? '1 student' : `${n} students`);
 
 /** Other courses due the same day, with how many students take both. */
-function sharedDay(target: Assessment, all: Assessment[], profiles: Profile[]) {
+function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
   return all
     .filter((a) => a.date === target.date && a.course !== target.course)
     .map((a) => ({
@@ -25,47 +26,48 @@ function sharedDay(target: Assessment, all: Assessment[], profiles: Profile[]) {
 
 export function App() {
   const [isSample, setIsSample] = useState(true);
-  const [original, setOriginal] = useState(SAMPLE_ASSESSMENTS);
+  const [original, setOriginal] = useState(SAMPLE_EXAMS);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(SAMPLE_ENROLLMENTS);
   /** The original schedule plus any moves made by hand. Suggestions build on this. */
-  const [base, setBase] = useState(SAMPLE_ASSESSMENTS);
+  const [base, setBase] = useState(SAMPLE_EXAMS);
   const [locked, setLocked] = useState<ReadonlySet<string>>(new Set());
+  const [noNewClashes, setNoNewClashes] = useState(false);
   const [step, setStep] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   const profiles = useMemo(() => buildProfiles(enrollments), [enrollments]);
   const studentCount = useMemo(() => profiles.reduce((sum, p) => sum + p.count, 0), [profiles]);
-  const range = useMemo(() => scheduleRange(original), [original]);
+  const examDays = useMemo(() => examPeriod(original), [original]);
   const before = useMemo(() => scoreSchedule(original, profiles, settings), [original, profiles]);
   const plans = useMemo(
-    () => optimize({ assessments: base, profiles, settings, locked }),
-    [base, profiles, locked],
+    () => optimize({ exams: base, profiles, settings, examDays, locked, noNewClashes }),
+    [base, profiles, examDays, locked, noNewClashes],
   );
 
   const plan = plans[Math.min(step, plans.length - 1)];
-  const selected = plan.assessments.find((a) => a.id === selectedId) ?? null;
+  const selected = plan.exams.find((a) => a.id === selectedId) ?? null;
 
-  /** For the selected assessment: every date it could take, and the clashes that would leave. */
+  /** For the selected exam: every date it could take, and the clashes that would leave. */
   const options = useMemo(() => {
     if (!selected || locked.has(selected.id)) return new Map<string, number>();
     return new Map(
-      candidateDates(selected, range, settings).map((date) => [
+      candidateDates(selected, examDays).map((date) => [
         date,
-        scoreSchedule(moveAssessment(plan.assessments, selected.id, date), profiles, settings)
+        scoreSchedule(moveExam(plan.exams, selected.id, date), profiles, settings)
           .clashingStudents,
       ]),
     );
-  }, [selected, locked, plan, profiles, range]);
+  }, [selected, locked, plan, profiles, examDays]);
 
-  const changes = plan.assessments.flatMap((now) => {
+  const changes = plan.exams.flatMap((now) => {
     const was = original.find((a) => a.id === now.id)!;
     return was.date === now.date ? [] : [{ was, now }];
   });
 
-  function load(assessments: Assessment[], rows: Enrollment[], sample: boolean) {
-    setOriginal(assessments);
-    setBase(assessments);
+  function load(exams: Exam[], rows: Enrollment[], sample: boolean) {
+    setOriginal(exams);
+    setBase(exams);
     setEnrollments(rows);
     setLocked(new Set());
     setStep(0);
@@ -75,7 +77,7 @@ export function App() {
 
   function moveByHand(date: string) {
     if (!selected) return;
-    setBase(moveAssessment(plan.assessments, selected.id, date));
+    setBase(moveExam(plan.exams, selected.id, date));
     setStep(0);
     setSelectedId(null);
   }
@@ -86,7 +88,7 @@ export function App() {
     setLocked(next);
   }
 
-  /** Stops the given assessments from moving before their original date, or lifts that rule. */
+  /** Stops the given exams from moving before their original date, or lifts that rule. */
   function setNoEarlier(ids: string[], on: boolean) {
     setBase(
       base.map((a) =>
@@ -105,16 +107,17 @@ export function App() {
   }
 
   const now = plan.score.clashingStudents;
+  const worseOff = newClashes(before, plan.score, profiles).students;
 
   return (
     <div className="page">
       <header className="bar">
         <span className="brand">NoClash</span>
         <span className="source">
-          {isSample ? 'Showing an invented department' : `Showing your files, ${studentCount} students`}
+          {isSample ? 'Showing an invented finals schedule' : `Showing your files, ${students(studentCount)}`}
         </span>
         {!isSample && (
-          <button className="quiet" onClick={() => load(SAMPLE_ASSESSMENTS, SAMPLE_ENROLLMENTS, true)}>
+          <button className="quiet" onClick={() => load(SAMPLE_EXAMS, SAMPLE_ENROLLMENTS, true)}>
             Show the sample
           </button>
         )}
@@ -127,17 +130,18 @@ export function App() {
         <section className="summary">
           <h1 aria-live="polite">
             {now === 0
-              ? `None of the ${studentCount} students have two assessments on one day.`
-              : `${now} of ${studentCount} students have two assessments on one day.`}
+              ? `None of the ${studentCount} students have two exams on one day.`
+              : `${now} of ${studentCount} students have two exams on one day.`}
           </h1>
           <p>
             {changes.length > 0 && `It was ${before.clashingStudents} before the changes below. `}
-            {plan.score.overloadedStudents} students have a day that needs more than{' '}
-            {settings.dailyCapacity} hours of study.
+            {worseOff > 0 && `${students(worseOff)} would get a clash they did not have before. `}
+            {students(plan.score.overloadedStudents)} would need more than{' '}
+            {settings.dailyCapacity} hours of study on some days.
           </p>
 
           <fieldset className="steps">
-            <legend>How many dates can you change?</legend>
+            <legend>How many exam dates can you change?</legend>
             {plans.map((p, k) => (
               <button
                 key={k}
@@ -148,7 +152,7 @@ export function App() {
                 }}
               >
                 <strong>{k === 0 ? 'None' : k}</strong>
-                <span>{p.score.clashingStudents} clash</span>
+                <span>{students(p.score.clashingStudents)}</span>
               </button>
             ))}
           </fieldset>
@@ -158,18 +162,26 @@ export function App() {
               checked={base.every((a) => a.earliest)}
               onChange={(e) => setNoEarlier(base.map((a) => a.id), e.target.checked)}
             />
-            Only move assessments later, never earlier
+            Only move exams later, never earlier
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={noNewClashes}
+              onChange={(e) => setNoNewClashes(e.target.checked)}
+            />
+            Do not give any student a new clash
           </label>
           {plans.length === 1 && (
-            <p>No single move improves this schedule without giving some students more clashes.</p>
+            <p>No single move improves this schedule under these rules.</p>
           )}
         </section>
 
         <div className="workspace">
           <Calendar
-            assessments={plan.assessments}
+            exams={plan.exams}
             original={original}
-            range={range}
+            examDays={examDays}
             studentCount={studentCount}
             clashesByDay={plan.score.clashesByDay}
             locked={locked}
@@ -217,7 +229,7 @@ export function App() {
               <section>
                 <h2>{changes.length === 0 ? 'No changes yet' : 'Changes to make'}</h2>
                 {changes.length === 0 && (
-                  <p>Choose a number above to see the best dates to move, or select any assessment to move it yourself.</p>
+                  <p>Choose a number above to see the best dates to move, or select any exam to move it yourself.</p>
                 )}
                 <ul className="changes">
                   {changes.map(({ was, now: moved }) => {
@@ -232,7 +244,7 @@ export function App() {
                         </p>
                         <p>
                           {others.length > 0
-                            ? `${others[0].students} students also had ${others[0].name} that day.`
+                            ? `${students(others[0].students)} also had ${others[0].name} that day.`
                             : 'Spreads study hours away from a crowded stretch.'}
                         </p>
                       </li>
@@ -252,8 +264,8 @@ export function App() {
 
       <ImportDialog
         ref={dialog}
-        onLoad={(assessments, rows) => {
-          load(assessments, rows, false);
+        onLoad={(exams, rows) => {
+          load(exams, rows, false);
           dialog.current?.close();
         }}
       />

@@ -1,10 +1,10 @@
 import { toDay } from './dates';
-import type { Assessment, Profile, Settings } from './model';
+import type { Exam, Profile, Settings } from './model';
 
 export interface Score {
   /** What the optimizer minimizes: clashes plus overload, summed over students. */
   cost: number;
-  /** Students with at least one day holding two or more assessments. */
+  /** Students with at least one day holding two or more exams. */
   clashingStudents: number;
   /** Students with at least one day above the daily study capacity. */
   overloadedStudents: number;
@@ -15,11 +15,11 @@ export interface Score {
 }
 
 export function scoreSchedule(
-  assessments: Assessment[],
+  exams: Exam[],
   profiles: Profile[],
   settings: Settings,
 ): Score {
-  const items = assessments.map((a) => ({ ...a, day: toDay(a.date) }));
+  const items = exams.map((a) => ({ ...a, day: toDay(a.date) }));
   const clashesByDay = new Map<number, number>();
   const profileClashes: number[] = [];
   let cost = 0;

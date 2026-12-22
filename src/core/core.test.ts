@@ -1,24 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { parseAssessments, parseEnrollments } from './csv';
-import { toDay, weekday } from './dates';
-import { buildProfiles, DEFAULT_SETTINGS, type Assessment } from './model';
-import { candidateDates, moveAssessment, optimize, scheduleRange } from './optimize';
-import { SAMPLE_ASSESSMENTS, SAMPLE_ENROLLMENTS } from './sample';
+import { parseExams, parseEnrollments } from './csv';
+import { toDay } from './dates';
+import { buildProfiles, DEFAULT_SETTINGS, type Exam } from './model';
+import { candidateDates, examPeriod, moveExam, newClashes, optimize } from './optimize';
+import { SAMPLE_EXAMS, SAMPLE_ENROLLMENTS } from './sample';
 import { scoreSchedule } from './score';
 
-const exam = (id: string, course: string, date: string, extra: Partial<Assessment> = {}): Assessment => ({
+const exam = (id: string, course: string, date: string, extra: Partial<Exam> = {}): Exam => ({
   id,
   course,
   title: 'Exam',
   date,
   studyHours: 2,
   prepDays: 2,
-  meetingDays: [0, 1, 2, 3, 4],
   ...extra,
 });
 
 const settings = DEFAULT_SETTINGS;
 const profiles = buildProfiles(SAMPLE_ENROLLMENTS);
+const examDays = examPeriod(SAMPLE_EXAMS);
 
 describe('buildProfiles', () => {
   it('groups students who take the same courses, ignoring order and duplicates', () => {
@@ -53,9 +53,9 @@ describe('scoreSchedule', () => {
   });
 
   it('measures study hours above the daily capacity', () => {
-    // 12 hours over 2 days is 6 a day, 2 above the capacity of 4 on each day.
+    // 16 hours over 2 days is 8 a day, 2 above the capacity of 6 on each day.
     const score = scoreSchedule(
-      [exam('a', 'A', '2027-02-14', { studyHours: 12 })],
+      [exam('a', 'A', '2027-02-14', { studyHours: 16 })],
       [{ courses: ['A'], count: 3 }],
       settings,
     );
@@ -65,94 +65,105 @@ describe('scoreSchedule', () => {
 });
 
 describe('optimize', () => {
-  const plans = optimize({ assessments: SAMPLE_ASSESSMENTS, profiles, settings });
+  const plans = optimize({ exams: SAMPLE_EXAMS, profiles, settings, examDays });
 
   it('improves with every extra move', () => {
     expect(plans.length).toBeGreaterThan(1);
     for (let k = 1; k < plans.length; k++) {
       expect(plans[k].moves).toHaveLength(k);
-      expect(plans[k].score.cost).toBeLessThan(plans[k - 1].score.cost);
+      expect(plans[k].cost).toBeLessThan(plans[k - 1].cost);
     }
   });
 
-  it('only uses days the course meets, within the allowed shift', () => {
-    for (const move of plans.at(-1)!.moves) {
-      const original = SAMPLE_ASSESSMENTS.find((a) => a.id === move.id)!;
-      expect(original.meetingDays).toContain(weekday(toDay(move.to)));
-      expect(Math.abs(toDay(move.to) - toDay(move.from))).toBeLessThanOrEqual(settings.maxShift);
+  it('only uses days in the exam period', () => {
+    for (const move of plans.at(-1)!.moves) expect(examDays).toContain(move.to);
+  });
+
+  it('gives nobody a new clash when that is forbidden', () => {
+    const strict = optimize({ exams: SAMPLE_EXAMS, profiles, settings, examDays, noNewClashes: true });
+    expect(strict.length).toBeGreaterThan(1);
+    for (const plan of strict) {
+      expect(newClashes(strict[0].score, plan.score, profiles).students).toBe(0);
     }
   });
 
-  it('never gives a student more clashes than before', () => {
-    for (const plan of plans) {
-      plan.score.profileClashes.forEach((clashes, i) => {
-        expect(clashes).toBeLessThanOrEqual(plans[0].score.profileClashes[i]);
-      });
-    }
+  it('counts the students a move makes worse off', () => {
+    const groups = [
+      { courses: ['A', 'B'], count: 5 },
+      { courses: ['B', 'C'], count: 2 },
+    ];
+    const exams = [exam('a', 'A', '2027-05-24'), exam('b', 'B', '2027-05-24'), exam('c', 'C', '2027-05-25')];
+    const after = scoreSchedule(moveExam(exams, 'b', '2027-05-25'), groups, settings);
+    expect(newClashes(scoreSchedule(exams, groups, settings), after, groups)).toEqual({
+      clashes: 2,
+      students: 2,
+    });
   });
 
-  it('leaves locked assessments alone', () => {
+  it('leaves locked exams alone', () => {
     const locked = new Set(plans.at(-1)!.moves.map((m) => m.id));
-    const result = optimize({ assessments: SAMPLE_ASSESSMENTS, profiles, settings, locked });
+    const result = optimize({ exams: SAMPLE_EXAMS, profiles, settings, examDays, locked });
     for (const move of result.at(-1)!.moves) expect(locked.has(move.id)).toBe(false);
   });
 
   it('never suggests a date before the earliest one allowed', () => {
-    // The unrestricted plan does move something earlier, so this rule has work to do.
-    expect(plans.at(-1)!.moves.some((m) => m.to < m.from)).toBe(true);
-
-    const assessments = SAMPLE_ASSESSMENTS.map((a) => ({ ...a, earliest: a.date }));
-    const result = optimize({ assessments, profiles, settings });
+    const exams = SAMPLE_EXAMS.map((e) => ({ ...e, earliest: e.date }));
+    const result = optimize({ exams, profiles, settings, examDays });
     expect(result.length).toBeGreaterThan(1);
     for (const plan of result) {
       for (const move of plan.moves) expect(move.to > move.from).toBe(true);
     }
   });
 
-  it('applies the earliest date to one assessment without limiting the others', () => {
-    const range = scheduleRange(SAMPLE_ASSESSMENTS);
-    const midterm = SAMPLE_ASSESSMENTS.find((a) => a.id === 'Databases-Midterm')!;
-    expect(candidateDates(midterm, range, settings)).toEqual([
-      '2027-02-16', '2027-02-18', '2027-02-25', '2027-03-02',
-    ]);
-    expect(candidateDates({ ...midterm, earliest: midterm.date }, range, settings)).toEqual([
-      '2027-02-25', '2027-03-02',
-    ]);
-  });
-
   it('matches a check of every possible pair of moves on the sample', () => {
-    const range = scheduleRange(SAMPLE_ASSESSMENTS);
-    const all = SAMPLE_ASSESSMENTS.flatMap((a) =>
-      candidateDates(a, range, settings).map((date) => ({ id: a.id, date })),
+    const all = SAMPLE_EXAMS.flatMap((a) =>
+      candidateDates(a, examDays).map((date) => ({ id: a.id, date })),
     );
     let best = Infinity;
     all.forEach((first, i) => {
       for (const second of all.slice(i + 1)) {
         if (first.id === second.id) continue;
-        const moved = moveAssessment(
-          moveAssessment(SAMPLE_ASSESSMENTS, first.id, first.date),
+        const moved = moveExam(
+          moveExam(SAMPLE_EXAMS, first.id, first.date),
           second.id,
           second.date,
         );
         const score = scoreSchedule(moved, profiles, settings);
-        const fair = score.profileClashes.every((c, p) => c <= plans[0].score.profileClashes[p]);
-        if (fair) best = Math.min(best, score.cost);
+        const added = newClashes(plans[0].score, score, profiles).clashes;
+        best = Math.min(best, score.cost + added * settings.newClashCost);
       }
     });
-    expect(plans[2].score.cost).toBeCloseTo(best, 6);
+    expect(plans[2].cost).toBeCloseTo(best, 6);
+  });
+});
+
+describe('exam period', () => {
+  const exams = [exam('a', 'A', '2027-05-25'), exam('b', 'B', '2027-05-26'), exam('c', 'C', '2027-06-02')];
+
+  it('covers first to last exam on weekdays that already hold exams', () => {
+    // Tuesday and Wednesday exams only, so no other weekday is offered.
+    expect(examPeriod(exams)).toEqual(['2027-05-25', '2027-05-26', '2027-06-01', '2027-06-02']);
+  });
+
+  it('respects the earliest date of an exam', () => {
+    expect(candidateDates(exams[1], examPeriod(exams))).toEqual(['2027-05-25', '2027-06-01', '2027-06-02']);
+    expect(candidateDates({ ...exams[1], earliest: '2027-05-26' }, examPeriod(exams))).toEqual([
+      '2027-06-01',
+      '2027-06-02',
+    ]);
   });
 });
 
 describe('csv', () => {
-  const header = 'course,title,date,study_hours,prep_days,meeting_days';
+  const header = 'course,title,date,study_hours,prep_days';
 
-  it('reads quoted cells and weekday lists', () => {
-    const [a] = parseAssessments(`${header}\n"Math, Discrete",Test,2027-02-14,6,3,Sun|Tue`);
-    expect(a).toMatchObject({ course: 'Math, Discrete', studyHours: 6, meetingDays: [0, 2] });
+  it('reads quoted cells and numbers', () => {
+    const [a] = parseExams(`${header}\n"Math, Discrete",Test,2027-02-14,6,3`);
+    expect(a).toMatchObject({ course: 'Math, Discrete', studyHours: 6, prepDays: 3 });
   });
 
   it('names the line and the problem', () => {
-    expect(() => parseAssessments(`${header}\nMath,Test,2027-02-30,6,3,Sun`)).toThrow(/line 2.*2027-02-30/);
+    expect(() => parseExams(`${header}\nMath,Test,2027-02-30,6,3`)).toThrow(/line 2.*2027-02-30/);
     expect(() => parseEnrollments('student_id\n1')).toThrow(/missing these columns: course/);
   });
 });

@@ -1,35 +1,29 @@
-import type { Assessment, Enrollment } from './model';
+import type { Enrollment, Exam } from './model';
 
-// An invented department. No real students or courses.
-const SUN_TUE = [0, 2];
-const MON_WED = [1, 3];
-const TUE_THU = [2, 4];
-
-const row = (
+// An invented finals schedule. No real students, courses or university.
+const exam = (
   course: string,
   title: string,
   date: string,
   studyHours: number,
   prepDays: number,
-  meetingDays: number[],
-): Assessment => ({ id: `${course}-${title}`, course, title, date, studyHours, prepDays, meetingDays });
+): Exam => ({ id: `${course}-${title}`, course, title, date, studyHours, prepDays });
 
-export const SAMPLE_ASSESSMENTS: Assessment[] = [
-  row('Data Structures', 'Quiz 1', '2027-02-09', 3, 2, SUN_TUE),
-  row('Data Structures', 'Midterm', '2027-02-23', 12, 5, SUN_TUE),
-  row('Databases', 'ER project', '2027-02-16', 8, 5, TUE_THU),
-  row('Databases', 'Midterm', '2027-02-23', 10, 5, TUE_THU),
-  row('Discrete Math', 'Test 1', '2027-02-10', 6, 3, MON_WED),
-  row('Discrete Math', 'Test 2', '2027-02-24', 8, 4, MON_WED),
-  row('Statistics', 'Midterm', '2027-02-24', 9, 4, MON_WED),
-  row('Statistics', 'Quiz 1', '2027-02-08', 3, 2, MON_WED),
-  row('Operating Systems', 'Lab report', '2027-02-16', 6, 3, SUN_TUE),
-  row('Operating Systems', 'Midterm', '2027-02-28', 12, 5, SUN_TUE),
-  row('Software Engineering', 'Design review', '2027-02-16', 7, 4, TUE_THU),
-  row('Software Engineering', 'Midterm', '2027-03-02', 9, 4, TUE_THU),
-  row('Computer Networks', 'Midterm', '2027-02-22', 10, 5, MON_WED),
-  row('Artificial Intelligence', 'Project 1', '2027-02-22', 10, 6, MON_WED),
-  row('Artificial Intelligence', 'Quiz 2', '2027-03-03', 4, 2, MON_WED),
+export const SAMPLE_EXAMS: Exam[] = [
+  exam('Programming 1', 'Practical', '2027-05-23', 6, 2),
+  exam('Software Engineering', 'Final', '2027-05-24', 12, 4),
+  exam('Data Structures', 'Practical', '2027-05-25', 6, 2),
+  exam('Databases', 'Final', '2027-05-26', 12, 4),
+  exam('Discrete Math', 'Final', '2027-05-26', 14, 4),
+  exam('Calculus', 'Final', '2027-05-27', 14, 4),
+  exam('Physics', 'Final', '2027-05-27', 14, 4),
+  exam('Programming 1', 'Final', '2027-05-30', 10, 3),
+  exam('Operating Systems', 'Final', '2027-05-31', 15, 4),
+  exam('Computer Networks', 'Final', '2027-05-31', 12, 4),
+  exam('Data Structures', 'Final', '2027-06-01', 15, 4),
+  exam('Statistics', 'Final', '2027-06-01', 12, 4),
+  exam('Academic English', 'Final', '2027-06-02', 5, 2),
+  exam('Artificial Intelligence', 'Final', '2027-06-03', 12, 4),
 ];
 
 /** Small seeded generator, so the demo shows the same numbers every time. */
@@ -41,18 +35,28 @@ function seededRandom(seed: number): () => number {
   };
 }
 
+const YEARS = [
+  ['Programming 1', 'Calculus', 'Physics', 'Academic English'],
+  ['Data Structures', 'Databases', 'Discrete Math', 'Statistics'],
+  ['Operating Systems', 'Software Engineering', 'Computer Networks', 'Artificial Intelligence'],
+];
+
 function buildEnrollments(): Enrollment[] {
   const random = seededRandom(2026);
-  const second = ['Data Structures', 'Databases', 'Discrete Math', 'Statistics'];
-  const third = ['Operating Systems', 'Software Engineering', 'Computer Networks', 'Artificial Intelligence'];
+  const pick = <T,>(list: T[]): T => list[Math.floor(random() * list.length)];
   const enrollments: Enrollment[] = [];
 
-  for (let i = 1; i <= 240; i++) {
-    const [own, other] = i <= 130 ? [second, third] : [third, second];
-    const courses = own.filter(() => random() < 0.82);
-    // Real students retake courses and work ahead, so some mix both years.
-    if (random() < 0.35) courses.push(other[Math.floor(random() * other.length)]);
-    if (courses.length === 0) courses.push(own[0]);
+  for (let i = 1; i <= 360; i++) {
+    const year = i % YEARS.length;
+    const courses = new Set<string>();
+    if (random() < 0.15) {
+      // Part-time students, many of them working, take only two courses.
+      while (courses.size < 2) courses.add(pick(YEARS[year]));
+    } else {
+      for (const course of YEARS[year]) if (random() < 0.75) courses.add(course);
+      // Some students retake a course or work ahead, which mixes the years.
+      if (courses.size < 2 || random() < 0.3) courses.add(pick(YEARS[(year + 1) % YEARS.length]));
+    }
     for (const course of courses) enrollments.push({ student: `S${i}`, course });
   }
   return enrollments;

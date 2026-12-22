@@ -1,10 +1,10 @@
 import { useState, type FormEvent, type Ref } from 'react';
-import { parseAssessments, parseEnrollments } from './core/csv';
-import type { Assessment, Enrollment } from './core/model';
+import { parseExams, parseEnrollments } from './core/csv';
+import type { Exam, Enrollment } from './core/model';
 
 interface Props {
   ref: Ref<HTMLDialogElement>;
-  onLoad: (assessments: Assessment[], enrollments: Enrollment[]) => void;
+  onLoad: (exams: Exam[], enrollments: Enrollment[]) => void;
 }
 
 export function ImportDialog({ ref, onLoad }: Props) {
@@ -15,16 +15,16 @@ export function ImportDialog({ ref, onLoad }: Props) {
     const form = event.currentTarget;
     const data = new FormData(form);
     try {
-      const assessments = parseAssessments(await (data.get('assessments') as File).text());
+      const exams = parseExams(await (data.get('exams') as File).text());
       const enrollments = parseEnrollments(await (data.get('enrollments') as File).text());
       const taken = new Set(enrollments.map((e) => e.course));
-      const unknown = [...new Set(assessments.map((a) => a.course))].filter((c) => !taken.has(c));
+      const unknown = [...new Set(exams.map((a) => a.course))].filter((c) => !taken.has(c));
       if (unknown.length > 0) {
         throw new Error(`No students are enrolled in: ${unknown.join(', ')}. Check the names match in both files.`);
       }
       setError('');
       form.reset();
-      onLoad(assessments, enrollments);
+      onLoad(exams, enrollments);
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : String(problem));
     }
@@ -37,11 +37,11 @@ export function ImportDialog({ ref, onLoad }: Props) {
         <p>Choose two CSV files. They are read in this browser and never uploaded.</p>
 
         <label>
-          Assessments
-          <input type="file" name="assessments" accept=".csv,text/csv" required />
+          Exams
+          <input type="file" name="exams" accept=".csv,text/csv" required />
         </label>
-        <pre>{`course,title,date,study_hours,prep_days,meeting_days
-Databases,Midterm,2027-02-23,10,5,Tue|Thu`}</pre>
+        <pre>{`course,title,date,study_hours,prep_days
+Databases,Final,2027-05-26,12,4`}</pre>
 
         <label>
           Enrollments
