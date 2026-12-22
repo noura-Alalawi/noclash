@@ -20,9 +20,23 @@ import { examName, PERIOD_NAMES, students } from './text';
 import { VIEWS, type ViewId, type ViewProps } from './views';
 
 const settings = DEFAULT_SETTINGS;
-// The sample opens on a part-time student whose only two finals share a day.
+// The student example: someone with a job who takes two courses, with both finals on one day.
 const SAMPLE_COURSES = ['Calculus', 'Physics'];
 const SAMPLE_TEACHER_EXAM = 'Calculus-Final';
+const COURSES_KEY = 'noclash.courses';
+
+/** Courses the student chose last time, so they do not have to choose them again. */
+function savedCourses(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(COURSES_KEY) ?? '[]');
+    return Array.isArray(saved) ? keepKnown(saved, SAMPLE_EXAMS) : [];
+  } catch {
+    return [];
+  }
+}
+
+const keepKnown = (courses: string[], exams: Exam[]) =>
+  courses.filter((course) => exams.some((e) => e.course === course));
 
 /** Other courses due the same day, with how many students take both. */
 function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
@@ -40,7 +54,7 @@ function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
 
 export function App() {
   const [view, setView] = useState<ViewId>('student');
-  const [myCourses, setMyCourses] = useState(SAMPLE_COURSES);
+  const [myCourses, setMyCourses] = useState(savedCourses);
   const [myExamId, setMyExamId] = useState(SAMPLE_TEACHER_EXAM);
   const [isSample, setIsSample] = useState(true);
   const [original, setOriginal] = useState(SAMPLE_EXAMS);
@@ -100,8 +114,17 @@ export function App() {
     setSelectedId(null);
     setIsSample(sample);
     setType([...EXAM_TYPES].reverse().find((t) => exams.some((e) => e.type === t))!);
-    setMyCourses(sample ? SAMPLE_COURSES : []);
+    setMyCourses(keepKnown(myCourses, exams));
     setMyExamId(sample ? SAMPLE_TEACHER_EXAM : exams[0].id);
+  }
+
+  function chooseCourses(courses: string[]) {
+    setMyCourses(courses);
+    try {
+      localStorage.setItem(COURSES_KEY, JSON.stringify(courses));
+    } catch {
+      // Storage can be blocked. The page still works, it just forgets the courses.
+    }
   }
 
   function moveByHand(date: string) {
@@ -168,20 +191,29 @@ export function App() {
           ))}
         </nav>
         <span className="source">
-          {isSample ? 'Showing an invented exam schedule' : `Showing your files, ${students(studentCount)}`}
+          {isSample ? 'Example schedule' : `Showing your files, ${students(studentCount)}`}
         </span>
-        {!isSample && (
+        {view === 'office' && !isSample && (
           <button className="quiet" onClick={() => load(SAMPLE_EXAMS, SAMPLE_ENROLLMENTS, true)}>
             Show the sample
           </button>
         )}
-        <button className="quiet" onClick={() => dialog.current?.showModal()}>
-          Use your own schedule
-        </button>
+        {view === 'office' && (
+          <button className="quiet" onClick={() => dialog.current?.showModal()}>
+            Use your own schedule
+          </button>
+        )}
       </header>
 
       <main>
-        {view === 'student' && <StudentView {...shared} courses={myCourses} onChange={setMyCourses} />}
+        {view === 'student' && (
+          <StudentView
+            {...shared}
+            courses={myCourses}
+            onChange={chooseCourses}
+            example={isSample ? SAMPLE_COURSES : undefined}
+          />
+        )}
         {view === 'teacher' && <TeacherView {...shared} examId={myExamId} onChange={setMyExamId} />}
         {view === 'office' && (
           <>

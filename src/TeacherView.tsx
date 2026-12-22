@@ -15,9 +15,7 @@ export function TeacherView({ exams, profiles, settings, periods, locked, examId
   const busy = studentsBusyOn(exam.date, exam, exams, profiles);
   const sameDay = exams.filter((e) => e.id !== exam.id && e.date === exam.date);
   const isLocked = locked.has(exam.id);
-  const suggestion = isLocked
-    ? null
-    : suggestMove({ exams, movable: [exam], profiles, settings, periods });
+  const suggestion = isLocked ? null : suggestMove({ exams, movable: [exam], profiles, settings, periods });
 
   const problem =
     `I teach ${exam.course}. ${busy} of my ${students(total)} ${busy === 1 ? 'has' : 'have'} ` +
@@ -83,7 +81,7 @@ export function TeacherView({ exams, profiles, settings, periods, locked, examId
                   student in the schedule, so this may not be the emptiest day for your course alone.
                 </p>
                 <p>{describeEffect(suggestion)}</p>
-                <RequestMessage key={text} text={text} />
+                <RequestMessage key={text} text={text} subject={`Request to move ${examName(exam)}`} />
               </>
             ) : (
               <p>

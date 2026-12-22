@@ -8,7 +8,7 @@ Built for Cosmo Hacks 2026, College+ division.
 
 ## Who it is for
 
-- **Students** choose their courses and see their exams in order. If two are on one day, NoClash shows how many other students have the same problem, finds the best date to ask for, and writes a message to the schedule office.
+- **Students** choose their courses and see their exams in order. If two are on one day, NoClash shows how many other students have the same problem, finds the best date to ask for, and writes a request they can copy or open in email. They can also add their exams to their own calendar. NoClash remembers their courses in the browser.
 - **Teachers** choose their exam and see how many of their students are busy on each day. They get a suggested date and a message too.
 - **The schedule office** sees every clash and gets a plan with the fewest changes. When it changes a date, the student and teacher pages change with it.
 
@@ -68,13 +68,13 @@ Beam search is fast, but it does not always find the best plan. For the finals i
 
 ## Limits
 
-- There are no accounts yet. All three pages run in one browser, so a change made on one computer does not show on another. Messages are copied, not sent.
+- There are no accounts yet. All three pages run in one browser, so a change made on one computer does not show on another. Requests are written for you, but you send them yourself. Exams added to a calendar do not update if a date changes later.
 - NoClash does not know about rooms, exam times, or staff. Lock an exam if it cannot move for one of these reasons.
 - The 6-hour limit and the cost of a clash are guesses. They still need to be checked with students.
 
 ## Built with
 
-TypeScript, React, Vite, Vitest, and the Archivo typeface.
+TypeScript, React, Vite, Vitest, and the Archivo and Source Serif 4 typefaces.
 
 ## Use of AI
 
