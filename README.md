@@ -4,6 +4,8 @@ NoClash finds the fewest exam dates a university can change so that students sto
 
 Teachers choose exam days without seeing what else their students have. Students find out too late, and the schedule office has to fix it by hand. NoClash gives all three the same calendar, each with their own page.
 
+**Try it:** https://noura-alalawi.github.io/noclash/
+
 Built for Cosmo Hacks 2026, College+ division.
 
 ## Who can do what
