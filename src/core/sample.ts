@@ -1,6 +1,7 @@
 import type { Enrollment, Exam, ExamType } from './model';
 
 // An invented exam schedule for one semester. No real students, courses or university.
+// The Software Engineering final has no date yet, so a teacher can book it.
 const exam = (
   course: string,
   type: ExamType,
@@ -37,7 +38,6 @@ export const SAMPLE_EXAMS: Exam[] = [
   exam('Academic English', 'Midterm', '2027-04-08', 4, 2),
 
   exam('Programming 1', 'Final', '2027-05-23', 10, 3),
-  exam('Software Engineering', 'Final', '2027-05-24', 12, 4),
   exam('Databases', 'Final', '2027-05-26', 12, 4),
   exam('Discrete Math', 'Final', '2027-05-26', 14, 4),
   exam('Calculus', 'Final', '2027-05-27', 14, 4),

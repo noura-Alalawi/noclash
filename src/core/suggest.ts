@@ -61,11 +61,3 @@ export function suggestMove({
   }
   return best;
 }
-
-/** Students in one exam who have another exam on the given date. */
-export function studentsBusyOn(date: string, exam: Exam, exams: Exam[], profiles: Profile[]): number {
-  const others = exams.filter((e) => e.id !== exam.id && e.date === date);
-  return profiles
-    .filter((p) => p.courses.includes(exam.course) && others.some((e) => p.courses.includes(e.course)))
-    .reduce((sum, p) => sum + p.count, 0);
-}

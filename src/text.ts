@@ -1,4 +1,5 @@
 import type { Exam, ExamType } from './core/model';
+import type { Notice } from './core/booking';
 import type { Suggestion } from './core/suggest';
 import { formatDate } from './core/dates';
 
@@ -36,4 +37,18 @@ export function requestMessage(problem: string, suggestion: Suggestion): string 
     'If this date is not possible, could you please tell me why?',
     'Thank you.',
   ].join('\n\n');
+}
+
+/** The email a teacher gets when the schedule office changes an exam date. */
+export function noticeEmail({ course, type, from, to, reason }: Notice) {
+  return {
+    subject: `New date for your ${course} ${type}`,
+    body: [
+      'Hello,',
+      `The date of your ${course} ${type} has changed.`,
+      `Old date: ${formatDate(from)}\nNew date: ${formatDate(to)}\nReason: ${reason}`,
+      'Students can already see the new date.',
+      'Schedule office',
+    ].join('\n\n'),
+  };
 }

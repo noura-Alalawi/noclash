@@ -20,7 +20,9 @@ export function ImportDialog({ ref, onLoad }: Props) {
       const taken = new Set(enrollments.map((e) => e.course));
       const unknown = [...new Set(exams.map((a) => a.course))].filter((c) => !taken.has(c));
       if (unknown.length > 0) {
-        throw new Error(`No students are enrolled in: ${unknown.join(', ')}. Check the names match in both files.`);
+        throw new Error(
+          `No students are enrolled in: ${unknown.join(', ')}. Check the names match in both files.`,
+        );
       }
       setError('');
       form.reset();

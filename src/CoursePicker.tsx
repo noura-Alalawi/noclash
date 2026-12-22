@@ -43,7 +43,9 @@ export function CoursePicker({ all, chosen, onChange, onDone, onExample }: Props
           </label>
         ))}
       </fieldset>
-      {term && !all.some((c) => c.toLowerCase().includes(term)) && <p>No course matches “{search.trim()}”.</p>}
+      {term && !all.some((c) => c.toLowerCase().includes(term)) && (
+        <p>No course matches “{search.trim()}”.</p>
+      )}
       <div className="actions">
         <button type="submit" disabled={chosen.length === 0}>
           Show my exams

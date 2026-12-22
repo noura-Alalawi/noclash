@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS as settings, type Exam } from './model';
 import { examPeriods } from './optimize';
-import { studentsBusyOn, suggestMove } from './suggest';
+import { suggestMove } from './suggest';
 
 const exam = (course: string, date: string): Exam => ({
   id: course,
@@ -34,13 +34,5 @@ describe('suggestMove', () => {
   it('returns null when nothing would improve', () => {
     expect(suggestMove({ exams, movable: [exams[2]], profiles, settings, periods })).toBeNull();
     expect(suggestMove({ exams, movable: [], profiles, settings, periods })).toBeNull();
-  });
-});
-
-describe('studentsBusyOn', () => {
-  it('counts only students in the exam who have another exam that day', () => {
-    expect(studentsBusyOn('2027-05-24', exams[1], exams, profiles)).toBe(5);
-    expect(studentsBusyOn('2027-05-25', exams[1], exams, profiles)).toBe(3);
-    expect(studentsBusyOn('2027-05-26', exams[1], exams, profiles)).toBe(0);
   });
 });
