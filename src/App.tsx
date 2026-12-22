@@ -6,9 +6,15 @@ import { buildProfiles, DEFAULT_SETTINGS, type Exam, type Enrollment, type Profi
 import { candidateDates, examPeriod, moveExam, newClashes, optimize } from './core/optimize';
 import { SAMPLE_EXAMS, SAMPLE_ENROLLMENTS } from './core/sample';
 import { scoreSchedule } from './core/score';
+import { StudentView } from './StudentView';
+import { TeacherView } from './TeacherView';
+import { students } from './text';
+import { VIEWS, type ViewId, type ViewProps } from './views';
 
 const settings = DEFAULT_SETTINGS;
-const students = (n: number) => (n === 1 ? '1 student' : `${n} students`);
+// The sample opens on a part-time student whose only two finals share a day.
+const SAMPLE_COURSES = ['Calculus', 'Physics'];
+const SAMPLE_TEACHER_EXAM = 'Calculus-Final';
 
 /** Other courses due the same day, with how many students take both. */
 function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
@@ -25,6 +31,9 @@ function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
 }
 
 export function App() {
+  const [view, setView] = useState<ViewId>('student');
+  const [myCourses, setMyCourses] = useState(SAMPLE_COURSES);
+  const [myExamId, setMyExamId] = useState(SAMPLE_TEACHER_EXAM);
   const [isSample, setIsSample] = useState(true);
   const [original, setOriginal] = useState(SAMPLE_EXAMS);
   const [enrollments, setEnrollments] = useState<Enrollment[]>(SAMPLE_ENROLLMENTS);
@@ -54,8 +63,7 @@ export function App() {
     return new Map(
       candidateDates(selected, examDays).map((date) => [
         date,
-        scoreSchedule(moveExam(plan.exams, selected.id, date), profiles, settings)
-          .clashingStudents,
+        scoreSchedule(moveExam(plan.exams, selected.id, date), profiles, settings).clashingStudents,
       ]),
     );
   }, [selected, locked, plan, profiles, examDays]);
@@ -73,6 +81,8 @@ export function App() {
     setStep(0);
     setSelectedId(null);
     setIsSample(sample);
+    setMyCourses(sample ? SAMPLE_COURSES : []);
+    setMyExamId(sample ? SAMPLE_TEACHER_EXAM : exams[0].id);
   }
 
   function moveByHand(date: string) {
@@ -109,10 +119,27 @@ export function App() {
   const now = plan.score.clashingStudents;
   const worseOff = newClashes(before, plan.score, profiles).students;
 
+  const shared: ViewProps = {
+    exams: plan.exams,
+    original,
+    profiles,
+    settings,
+    examDays,
+    locked,
+    score: plan.score,
+  };
+
   return (
     <div className="page">
       <header className="bar">
         <span className="brand">NoClash</span>
+        <nav aria-label="Who are you?">
+          {VIEWS.map(({ id, label }) => (
+            <button key={id} aria-current={view === id ? 'page' : undefined} onClick={() => setView(id)}>
+              {label}
+            </button>
+          ))}
+        </nav>
         <span className="source">
           {isSample ? 'Showing an invented finals schedule' : `Showing your files, ${students(studentCount)}`}
         </span>
@@ -127,139 +154,151 @@ export function App() {
       </header>
 
       <main>
-        <section className="summary">
-          <h1 aria-live="polite">
-            {now === 0
-              ? `None of the ${studentCount} students have two exams on one day.`
-              : `${now} of ${studentCount} students have two exams on one day.`}
-          </h1>
-          <p>
-            {changes.length > 0 && `It was ${before.clashingStudents} before the changes below. `}
-            {worseOff > 0 && `${students(worseOff)} would get a clash they did not have before. `}
-            {students(plan.score.overloadedStudents)} would need more than{' '}
-            {settings.dailyCapacity} hours of study on some days.
-          </p>
+        {view === 'student' && <StudentView {...shared} courses={myCourses} onChange={setMyCourses} />}
+        {view === 'teacher' && <TeacherView {...shared} examId={myExamId} onChange={setMyExamId} />}
+        {view === 'office' && (
+          <>
+            <section className="summary">
+              <h1 aria-live="polite">
+                {now === 0
+                  ? `None of the ${studentCount} students have two exams on one day.`
+                  : `${now} of ${studentCount} students have two exams on one day.`}
+              </h1>
+              <p>
+                {changes.length > 0 && `It was ${before.clashingStudents} before the changes below. `}
+                {worseOff > 0 && `${students(worseOff)} would get a clash they did not have before. `}
+                {students(plan.score.overloadedStudents)} would need more than {settings.dailyCapacity} hours
+                of study on some days.
+              </p>
 
-          <fieldset className="steps">
-            <legend>How many exam dates can you change?</legend>
-            {plans.map((p, k) => (
-              <button
-                key={k}
-                aria-pressed={p === plan}
-                onClick={() => {
-                  setStep(k);
-                  setSelectedId(null);
-                }}
-              >
-                <strong>{k === 0 ? 'None' : k}</strong>
-                <span>{students(p.score.clashingStudents)}</span>
-              </button>
-            ))}
-          </fieldset>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={base.every((a) => a.earliest)}
-              onChange={(e) => setNoEarlier(base.map((a) => a.id), e.target.checked)}
-            />
-            Only move exams later, never earlier
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={noNewClashes}
-              onChange={(e) => setNoNewClashes(e.target.checked)}
-            />
-            Do not give any student a new clash
-          </label>
-          {plans.length === 1 && (
-            <p>No single move improves this schedule under these rules.</p>
-          )}
-        </section>
-
-        <div className="workspace">
-          <Calendar
-            exams={plan.exams}
-            original={original}
-            examDays={examDays}
-            studentCount={studentCount}
-            clashesByDay={plan.score.clashesByDay}
-            locked={locked}
-            selected={selected}
-            options={options}
-            onSelect={(id) => setSelectedId(id === selectedId ? null : id)}
-            onMove={moveByHand}
-          />
-
-          <aside>
-            {selected ? (
-              <section className="detail">
-                <h2>
-                  {selected.course} {selected.title}
-                </h2>
-                <p>
-                  {formatDate(selected.date)}. About {selected.studyHours} hours of study over{' '}
-                  {selected.prepDays} {selected.prepDays === 1 ? 'day' : 'days'}.
-                </p>
-                <p>
-                  {locked.has(selected.id)
-                    ? 'This date is locked, so it will not be moved.'
-                    : options.size > 0
-                      ? 'Pick a highlighted day to move it there. Each one shows how many students would still have a clash.'
-                      : 'There is no other day this can move to.'}
-                </p>
-                {!locked.has(selected.id) && (
-                  <label className="check">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(selected.earliest)}
-                      onChange={(e) => setNoEarlier([selected.id], e.target.checked)}
-                    />
-                    Never move this one earlier
-                  </label>
-                )}
-                <button onClick={() => toggleLock(selected.id)}>
-                  {locked.has(selected.id) ? 'Unlock this date' : 'Lock this date'}
-                </button>
-                <button className="quiet" onClick={() => setSelectedId(null)}>
-                  Close
-                </button>
-              </section>
-            ) : (
-              <section>
-                <h2>{changes.length === 0 ? 'No changes yet' : 'Changes to make'}</h2>
-                {changes.length === 0 && (
-                  <p>Choose a number above to see the best dates to move, or select any exam to move it yourself.</p>
-                )}
-                <ul className="changes">
-                  {changes.map(({ was, now: moved }) => {
-                    const others = sharedDay(was, original, profiles);
-                    return (
-                      <li key={was.id}>
-                        <h3>
-                          {was.course} {was.title}
-                        </h3>
-                        <p className="dates">
-                          <s>{formatDate(was.date)}</s> <mark>{formatDate(moved.date)}</mark>
-                        </p>
-                        <p>
-                          {others.length > 0
-                            ? `${students(others[0].students)} also had ${others[0].name} that day.`
-                            : 'Spreads study hours away from a crowded stretch.'}
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {(changes.length > 0 || locked.size > 0 || base.some((a) => a.earliest)) && (
-                  <button className="quiet" onClick={reset}>
-                    Reset the schedule
+              <fieldset className="steps">
+                <legend>How many exam dates can you change?</legend>
+                {plans.map((p, k) => (
+                  <button
+                    key={k}
+                    aria-pressed={p === plan}
+                    onClick={() => {
+                      setStep(k);
+                      setSelectedId(null);
+                    }}
+                  >
+                    <strong>{k === 0 ? 'None' : k}</strong>
+                    <span>{students(p.score.clashingStudents)}</span>
                   </button>
+                ))}
+              </fieldset>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={base.every((a) => a.earliest)}
+                  onChange={(e) =>
+                    setNoEarlier(
+                      base.map((a) => a.id),
+                      e.target.checked,
+                    )
+                  }
+                />
+                Only move exams later, never earlier
+              </label>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={noNewClashes}
+                  onChange={(e) => setNoNewClashes(e.target.checked)}
+                />
+                Do not give any student a new clash
+              </label>
+              {plans.length === 1 && <p>No single move improves this schedule under these rules.</p>}
+            </section>
+
+            <div className="workspace">
+              <Calendar
+                exams={plan.exams}
+                original={original}
+                examDays={examDays}
+                studentCount={studentCount}
+                clashesByDay={plan.score.clashesByDay}
+                locked={locked}
+                selected={selected}
+                options={options}
+                onSelect={(id) => setSelectedId(id === selectedId ? null : id)}
+                onMove={moveByHand}
+              />
+
+              <aside>
+                {selected ? (
+                  <section className="detail">
+                    <h2>
+                      {selected.course} {selected.title}
+                    </h2>
+                    <p>
+                      {formatDate(selected.date)}. About {selected.studyHours} hours of study over{' '}
+                      {selected.prepDays} {selected.prepDays === 1 ? 'day' : 'days'}.
+                    </p>
+                    <p>
+                      {locked.has(selected.id)
+                        ? 'This date is locked, so it will not be moved.'
+                        : options.size > 0
+                          ? 'Pick a highlighted day to move it there. Each one shows how many students would still have a clash.'
+                          : 'There is no other day this can move to.'}
+                    </p>
+                    {!locked.has(selected.id) && (
+                      <label className="check">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(selected.earliest)}
+                          onChange={(e) => setNoEarlier([selected.id], e.target.checked)}
+                        />
+                        Never move this one earlier
+                      </label>
+                    )}
+                    <button onClick={() => toggleLock(selected.id)}>
+                      {locked.has(selected.id) ? 'Unlock this date' : 'Lock this date'}
+                    </button>
+                    <button className="quiet" onClick={() => setSelectedId(null)}>
+                      Close
+                    </button>
+                  </section>
+                ) : (
+                  <section>
+                    <h2>{changes.length === 0 ? 'No changes yet' : 'Changes to make'}</h2>
+                    {changes.length === 0 && (
+                      <p>
+                        Choose a number above to see the best dates to move, or select any exam to move it
+                        yourself.
+                      </p>
+                    )}
+                    <ul className="changes">
+                      {changes.map(({ was, now: moved }) => {
+                        const others = sharedDay(was, original, profiles);
+                        return (
+                          <li key={was.id}>
+                            <h3>
+                              {was.course} {was.title}
+                            </h3>
+                            <p className="dates">
+                              <s>{formatDate(was.date)}</s> <mark>{formatDate(moved.date)}</mark>
+                            </p>
+                            <p>
+                              {others.length > 0
+                                ? `${students(others[0].students)} also had ${others[0].name} that day.`
+                                : 'Spreads study hours away from a crowded stretch.'}
+                            </p>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {(changes.length > 0 || locked.size > 0 || base.some((a) => a.earliest)) && (
+                      <button className="quiet" onClick={reset}>
+                        Reset the schedule
+                      </button>
+                    )}
+                  </section>
                 )}
-              </section>
-            )}
-          </aside>
-        </div>
+              </aside>
+            </div>
+          </>
+        )}
       </main>
 
       <ImportDialog

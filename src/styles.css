@@ -47,7 +47,11 @@ button.quiet {
 }
 .bar :focus-visible { outline-color: var(--highlight); }
 .brand { font-size: 1.25rem; font-weight: 800; font-stretch: 118%; }
-.source { margin-right: auto; }
+.source { margin-left: auto; font-size: 0.875rem; }
+.bar nav { display: flex; gap: 2px; }
+.bar nav button { padding: 0.4rem 0.8rem; background: none; }
+.bar nav button:hover { background: rgb(255 255 255 / 0.15); }
+.bar nav button[aria-current] { background: #fff; color: var(--book); }
 
 main { max-width: 1440px; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2.5rem) 3rem; }
 
@@ -154,7 +158,45 @@ aside .quiet { padding-left: 0; }
 .changes { display: grid; gap: 1.1rem; list-style: none; }
 .dates { margin: 0.15rem 0; }
 .dates s { color: var(--ink-soft); margin-right: 0.35rem; }
-mark { padding: 0.05rem 0.35rem; background: var(--highlight); color: inherit; font-weight: 600; }
+mark { white-space: nowrap; padding: 0.05rem 0.35rem; background: var(--highlight); color: inherit; font-weight: 600; }
+
+.workspace.wide-side { grid-template-columns: minmax(0, 1fr) minmax(0, 27rem); gap: 3rem; }
+.workspace.wide-side > section { display: grid; gap: 0.9rem; }
+aside { display: grid; gap: 2.5rem; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; border: 0; margin-top: 0.75rem; max-width: 56rem; }
+.chips legend, .picker { font-weight: 600; }
+.chips legend { margin-bottom: 0.5rem; }
+.chips label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 4px;
+  background: var(--sheet);
+  cursor: pointer;
+}
+.chips label:has(:checked) { background: var(--ink); color: #fff; }
+.chips label:has(:focus-visible) { outline: 3px solid var(--book); outline-offset: 2px; }
+.chips input { width: 1rem; height: 1rem; margin: 0; accent-color: var(--highlight); }
+
+.picker { display: grid; gap: 0.4rem; width: min(22rem, 100%); margin-top: 0.75rem; }
+.picker select { padding: 0.55rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; font: inherit; font-weight: 400; color: inherit; }
+
+.agenda, .day-bars { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.agenda li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 1rem; padding: 0.8rem 1rem; background: var(--sheet); }
+.agenda li > div { display: grid; gap: 0.8rem; }
+.agenda li.clash { background: var(--red-wash); box-shadow: inset 5px 0 0 var(--red); }
+.agenda p { display: flex; flex-wrap: wrap; gap: 0.1rem 0.6rem; }
+.agenda p span { flex-basis: 100%; font-size: 0.875rem; }
+
+.day-bars li { display: grid; grid-template-columns: 6.5rem minmax(3rem, 1fr) 9.5rem 5.5rem; gap: 0.8rem; align-items: center; padding: 0.55rem 1rem; background: var(--sheet); font-variant-numeric: tabular-nums; }
+.track { height: 0.8rem; background: #e9f0f9; }
+.track i { display: block; height: 100%; background: var(--red); }
+
+.message { display: grid; gap: 0.6rem; justify-items: start; width: 100%; }
+.message label { display: grid; gap: 0.4rem; width: 100%; font-weight: 600; }
+.message textarea { width: 100%; padding: 0.8rem; border: 1px solid var(--line); border-radius: 4px; font: inherit; font-weight: 400; color: inherit; resize: vertical; }
 
 dialog { width: min(36rem, calc(100vw - 2rem)); padding: 1.75rem; border: 0; border-radius: 6px; color: var(--ink); }
 dialog::backdrop { background: rgb(20 35 63 / 0.6); }
@@ -166,12 +208,16 @@ dialog pre { padding: 0.6rem; background: #e9f0f9; font-size: 0.8125rem; overflo
 .actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
 
 @media (max-width: 900px) {
-  .workspace { grid-template-columns: minmax(0, 1fr); }
-  aside { order: -1; }
+  .workspace, .workspace.wide-side { grid-template-columns: minmax(0, 1fr); }
+  .workspace:not(.wide-side) aside { order: -1; }
 }
 
 /* On phones a five-column grid is unreadable, so each week becomes a list of days. */
 @media (max-width: 620px) {
+  .source { margin-left: 0; }
+  .agenda li { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .day-bars li { grid-template-columns: 6.5rem minmax(0, 1fr); }
+  .track { grid-column: 1 / -1; order: 3; }
   .weekdays, .day.outside { display: none; }
   .week { grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
   .day { min-height: 3rem; }
