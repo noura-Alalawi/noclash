@@ -97,6 +97,29 @@ describe('optimize', () => {
     for (const move of result.at(-1)!.moves) expect(locked.has(move.id)).toBe(false);
   });
 
+  it('never suggests a date before the earliest one allowed', () => {
+    // The unrestricted plan does move something earlier, so this rule has work to do.
+    expect(plans.at(-1)!.moves.some((m) => m.to < m.from)).toBe(true);
+
+    const assessments = SAMPLE_ASSESSMENTS.map((a) => ({ ...a, earliest: a.date }));
+    const result = optimize({ assessments, profiles, settings });
+    expect(result.length).toBeGreaterThan(1);
+    for (const plan of result) {
+      for (const move of plan.moves) expect(move.to > move.from).toBe(true);
+    }
+  });
+
+  it('applies the earliest date to one assessment without limiting the others', () => {
+    const range = scheduleRange(SAMPLE_ASSESSMENTS);
+    const midterm = SAMPLE_ASSESSMENTS.find((a) => a.id === 'Databases-Midterm')!;
+    expect(candidateDates(midterm, range, settings)).toEqual([
+      '2027-02-16', '2027-02-18', '2027-02-25', '2027-03-02',
+    ]);
+    expect(candidateDates({ ...midterm, earliest: midterm.date }, range, settings)).toEqual([
+      '2027-02-25', '2027-03-02',
+    ]);
+  });
+
   it('matches a check of every possible pair of moves on the sample', () => {
     const range = scheduleRange(SAMPLE_ASSESSMENTS);
     const all = SAMPLE_ASSESSMENTS.flatMap((a) =>

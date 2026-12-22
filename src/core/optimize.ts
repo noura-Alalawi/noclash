@@ -37,9 +37,12 @@ export function candidateDates(
   settings: Settings,
 ): string[] {
   const origin = toDay(assessment.date);
+  const first = assessment.earliest
+    ? Math.max(range.first, toDay(assessment.earliest))
+    : range.first;
   const dates: string[] = [];
   for (let day = origin - settings.maxShift; day <= origin + settings.maxShift; day++) {
-    if (day === origin || day < range.first || day > range.last) continue;
+    if (day === origin || day < first || day > range.last) continue;
     if (assessment.meetingDays.includes(weekday(day))) dates.push(toIso(day));
   }
   return dates;

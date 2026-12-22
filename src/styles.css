@@ -80,6 +80,9 @@ h3 { font-size: 1rem; }
 .steps span { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
 .steps button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 
+.check { display: flex; align-items: center; gap: 0.5rem; width: fit-content; cursor: pointer; }
+.check input { width: 1.15rem; height: 1.15rem; margin: 0; accent-color: var(--book); }
+
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2rem; align-items: start; }
 
 .weekdays, .week { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 4px; }

@@ -86,6 +86,17 @@ export function App() {
     setLocked(next);
   }
 
+  /** Stops the given assessments from moving before their original date, or lifts that rule. */
+  function setNoEarlier(ids: string[], on: boolean) {
+    setBase(
+      base.map((a) =>
+        ids.includes(a.id)
+          ? { ...a, earliest: on ? original.find((o) => o.id === a.id)!.date : undefined }
+          : a,
+      ),
+    );
+  }
+
   function reset() {
     setBase(original);
     setLocked(new Set());
@@ -141,6 +152,14 @@ export function App() {
               </button>
             ))}
           </fieldset>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={base.every((a) => a.earliest)}
+              onChange={(e) => setNoEarlier(base.map((a) => a.id), e.target.checked)}
+            />
+            Only move assessments later, never earlier
+          </label>
           {plans.length === 1 && (
             <p>No single move improves this schedule without giving some students more clashes.</p>
           )}
@@ -175,8 +194,18 @@ export function App() {
                     ? 'This date is locked, so it will not be moved.'
                     : options.size > 0
                       ? 'Pick a highlighted day to move it there. Each one shows how many students would still have a clash.'
-                      : 'This course has no other class day within a week of this date.'}
+                      : 'There is no other day this can move to.'}
                 </p>
+                {!locked.has(selected.id) && (
+                  <label className="check">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(selected.earliest)}
+                      onChange={(e) => setNoEarlier([selected.id], e.target.checked)}
+                    />
+                    Never move this one earlier
+                  </label>
+                )}
                 <button onClick={() => toggleLock(selected.id)}>
                   {locked.has(selected.id) ? 'Unlock this date' : 'Lock this date'}
                 </button>
@@ -210,7 +239,7 @@ export function App() {
                     );
                   })}
                 </ul>
-                {(changes.length > 0 || locked.size > 0) && (
+                {(changes.length > 0 || locked.size > 0 || base.some((a) => a.earliest)) && (
                   <button className="quiet" onClick={reset}>
                     Reset the schedule
                   </button>

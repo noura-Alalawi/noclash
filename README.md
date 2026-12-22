@@ -11,7 +11,7 @@ Built for Cosmo Hacks 2026, College+ division.
 - Shows how many students have two assessments on each day.
 - Suggests the best dates to move for one change, two changes, and so on up to five.
 - Lets you move an assessment by hand, showing how many students would clash on each possible day.
-- Lets you lock dates that cannot change.
+- Lets you lock dates that cannot change, or stop assessments from moving earlier than planned.
 - Reads your own schedule from two CSV files. They stay in the browser and are never uploaded.
 
 The schedule shown at first is invented and deliberately crowded. Its numbers are not results from a real department.
@@ -39,7 +39,7 @@ Beam search is fast but does not guarantee the best plan. On the sample data, a 
 ## Limits
 
 - The 4-hour capacity and the cost of a clash are assumptions that still need checking with students.
-- NoClash does not know whether a topic has been taught yet, so it can suggest an earlier date. Lock an assessment to prevent that.
+- NoClash does not know whether a topic has been taught yet, so by default it can suggest an earlier date. Choose "Only move assessments later" to prevent that.
 
 ## Built with
 

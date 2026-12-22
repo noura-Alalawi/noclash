@@ -11,6 +11,8 @@ export interface Assessment {
   prepDays: number;
   /** Weekdays the course meets. An assessment can only move to one of these. */
   meetingDays: number[];
+  /** If set, never move it before this ISO date, because the material is not taught yet. */
+  earliest?: string;
 }
 
 export interface Enrollment {
