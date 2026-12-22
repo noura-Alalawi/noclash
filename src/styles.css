@@ -1,0 +1,180 @@
+/* Colours come from the exam hall: blue answer books, red marking pen, yellow highlighter. */
+:root {
+  --book: #1f4a94;
+  --ink: #14233f;
+  --ink-soft: #4a5b7a;
+  --desk: #d9e5f3;
+  --sheet: #ffffff;
+  --line: #b4c6de;
+  --red: #d92b4b;
+  --red-wash: #f7b3bf;
+  --highlight: #ffd23f;
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--desk);
+  line-height: 1.45;
+}
+
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ul, pre, fieldset { margin: 0; padding: 0; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--book); outline-offset: 2px; }
+
+button {
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--book);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.quiet {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.6rem clamp(1rem, 3vw, 2.5rem);
+  background: var(--book);
+  color: #fff;
+}
+.bar :focus-visible { outline-color: var(--highlight); }
+.brand { font-size: 1.25rem; font-weight: 800; font-stretch: 118%; }
+.source { margin-right: auto; }
+
+main { max-width: 1440px; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2.5rem) 3rem; }
+
+.summary { display: grid; gap: 0.75rem; margin-bottom: 1.75rem; }
+h1 {
+  max-width: 24ch;
+  font-size: clamp(1.9rem, 4vw, 3.25rem);
+  font-weight: 750;
+  font-stretch: 112%;
+  line-height: 1.06;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+h2 { font-size: 1.25rem; line-height: 1.2; }
+h3 { font-size: 1rem; }
+
+.steps { display: flex; flex-wrap: wrap; gap: 0.4rem; border: 0; margin-top: 0.75rem; }
+.steps legend { margin-bottom: 0.5rem; font-weight: 600; }
+.steps button {
+  display: grid;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.8rem;
+  background: var(--sheet);
+  color: var(--ink);
+  text-align: left;
+  font-weight: 400;
+}
+.steps strong { font-size: 1.25rem; line-height: 1.2; }
+.steps span { font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.steps button[aria-pressed='true'] { background: var(--ink); color: #fff; }
+
+.workspace { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; gap: 2rem; align-items: start; }
+
+.weekdays, .week { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 4px; }
+.weekdays { padding: 0 0.6rem 0.35rem; font-weight: 600; }
+.week { margin-bottom: 4px; }
+
+.day {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 8.25rem;
+  padding: 0.5rem;
+  background: var(--sheet);
+  overflow: hidden;
+}
+.day.outside { background: transparent; }
+.day.open { box-shadow: inset 0 0 0 3px var(--highlight); }
+.pressure {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  background: var(--red-wash);
+  border-top: 3px solid var(--red);
+  transition: height 500ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pressure[style*='height: 0%'] { border-top-width: 0; }
+.day-head { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--ink-soft); }
+.day-head b { color: #a5122f; font-variant-numeric: tabular-nums; }
+
+.item {
+  display: grid;
+  padding: 0.35rem 0.5rem;
+  border-left: 4px solid var(--book);
+  border-radius: 0 3px 3px 0;
+  background: #e9f0f9;
+  color: var(--ink);
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.item:hover { background: #d3e1f3; }
+.item.moved { background: var(--highlight); border-color: var(--ink); }
+.item[aria-pressed='true'] { background: var(--ink); color: #fff; }
+.move-here {
+  margin-top: auto;
+  padding: 0.35rem 0.5rem;
+  background: var(--highlight);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.key { margin-top: 0.75rem; font-size: 0.875rem; }
+.key i {
+  display: inline-block;
+  width: 1rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  background: var(--red-wash);
+  border-top: 3px solid var(--red);
+}
+
+aside section { display: grid; gap: 0.9rem; justify-items: start; }
+aside .quiet { padding-left: 0; }
+.changes { display: grid; gap: 1.1rem; list-style: none; }
+.dates { margin: 0.15rem 0; }
+.dates s { color: var(--ink-soft); margin-right: 0.35rem; }
+mark { padding: 0.05rem 0.35rem; background: var(--highlight); color: inherit; font-weight: 600; }
+
+dialog { width: min(36rem, calc(100vw - 2rem)); padding: 1.75rem; border: 0; border-radius: 6px; color: var(--ink); }
+dialog::backdrop { background: rgb(20 35 63 / 0.6); }
+dialog form { display: grid; gap: 0.75rem; }
+dialog label { display: grid; gap: 0.3rem; margin-top: 0.5rem; font-weight: 600; }
+dialog input { font-weight: 400; max-width: 100%; }
+dialog pre { padding: 0.6rem; background: #e9f0f9; font-size: 0.8125rem; overflow-x: auto; }
+.error { color: #a5122f; font-weight: 600; }
+.actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+
+@media (max-width: 900px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  aside { order: -1; }
+}
+
+/* On phones a five-column grid is unreadable, so each week becomes a list of days. */
+@media (max-width: 620px) {
+  .weekdays, .day.outside { display: none; }
+  .week { grid-template-columns: minmax(0, 1fr); margin-bottom: 1rem; }
+  .day { min-height: 3rem; }
+  .day:not(:has(.item, .move-here)) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressure { transition: none; }
+}

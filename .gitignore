@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.env*
+*.log
+
+# Real schedules may hold student data. Keep them out of the repository.
+*.csv
