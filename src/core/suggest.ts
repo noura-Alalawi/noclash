@@ -1,12 +1,13 @@
 import type { Exam, Profile, Settings } from './model';
-import { candidateDates, moveExam, newClashes } from './optimize';
+import { candidateDates, inPeriod, moveExam, newClashes, type Periods } from './optimize';
 import { scoreSchedule } from './score';
 
 export interface Suggestion {
   exam: Exam;
   to: string;
-  /** Students with a clash anywhere in the schedule after this one move. */
-  clashingStudents: number;
+  /** Students with a clash during this exam's period, now and after the move. */
+  clashingNow: number;
+  clashingAfter: number;
   /** Students who would get a clash they do not have now. */
   worseOff: number;
 }
@@ -17,7 +18,7 @@ interface SuggestInput {
   movable: Exam[];
   profiles: Profile[];
   settings: Settings;
-  examDays: string[];
+  periods: Periods;
   /** Skip dates that already hold an exam from one of these courses. */
   keepFree?: string[];
 }
@@ -28,7 +29,7 @@ export function suggestMove({
   movable,
   profiles,
   settings,
-  examDays,
+  periods,
   keepFree = [],
 }: SuggestInput): Suggestion | null {
   const before = scoreSchedule(exams, profiles, settings);
@@ -36,15 +37,26 @@ export function suggestMove({
   let bestCost = before.cost;
 
   for (const exam of movable) {
-    for (const to of candidateDates(exam, examDays)) {
+    const days = periods[exam.type];
+    for (const to of candidateDates(exam, days)) {
       const taken = exams.some((e) => e.id !== exam.id && e.date === to && keepFree.includes(e.course));
       if (taken) continue;
-      const after = scoreSchedule(moveExam(exams, exam.id, to), profiles, settings);
+      const moved = moveExam(exams, exam.id, to);
+      const after = scoreSchedule(moved, profiles, settings);
+      if (after.clashingStudents > before.clashingStudents) continue;
       const added = newClashes(before, after, profiles);
       const cost = after.cost + added.clashes * settings.newClashCost;
       if (cost >= bestCost) continue;
       bestCost = cost;
-      best = { exam, to, clashingStudents: after.clashingStudents, worseOff: added.students };
+      const clashing = (list: Exam[]) =>
+        scoreSchedule(inPeriod(list, days), profiles, settings).clashingStudents;
+      best = {
+        exam,
+        to,
+        clashingNow: clashing(exams),
+        clashingAfter: clashing(moved),
+        worseOff: added.students,
+      };
     }
   }
   return best;

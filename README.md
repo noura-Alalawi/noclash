@@ -1,6 +1,6 @@
 # NoClash
 
-NoClash finds the fewest exam dates a university can change so that students stop having two final exams on the same day.
+NoClash finds the fewest exam dates a university can change so that students stop having two exams on the same day. It works with quizzes, midterms and finals.
 
 Students can see their own clash, but not how many others have it. Teachers can see their own exam, but not what else their students have that day. The schedule office can see every exam, but it is hard to see what the schedule looks like for each student. NoClash shows all three the same schedule, each from their own side.
 
@@ -14,6 +14,7 @@ Built for Cosmo Hacks 2026, College+ division.
 
 ## What the schedule office can do
 
+- Plans quizzes, midterms and finals one at a time.
 - Shows how many students have two exams on each day.
 - Suggests the best dates to change, from one change up to five.
 - Lets you move an exam yourself and shows how many students would still have a clash.
@@ -41,9 +42,11 @@ You need two CSV files.
 Exams:
 
 ```
-course,title,date,study_hours,prep_days
+course,type,date,study_hours,prep_days
 Databases,Final,2027-05-26,12,4
 ```
+
+The type must be Quiz, Midterm or Final.
 
 Enrollments. Use made-up student numbers, not names:
 
@@ -57,11 +60,11 @@ S1,Databases
 1. **Group students.** Students who take the same courses have the same exams, so each group is scored once (`src/core/model.ts`).
 2. **Score the schedule.** Two exams on one day is a clash. NoClash also spreads the study hours over the days before each exam. Anything above 6 hours in one day is overload. One clash counts the same as 8 hours of overload (`src/core/score.ts`).
 3. **Suggest one move.** For a student or teacher, NoClash tries every date for the exam and picks the one that helps all students most. For a student, it skips days when that student already has an exam (`src/core/suggest.ts`).
-4. **Search for a full plan.** A beam search tries every allowed move, keeps the 12 best plans, and then tries to add one more move to each (`src/core/optimize.ts`).
+4. **Search for a full plan.** A beam search tries every allowed move, keeps the 12 best plans, and then tries to add one more move to each. It stops when another move would not help, or would leave more students with a clash (`src/core/optimize.ts`).
 
-An exam can move to any day in the exam period. Sometimes a move that helps many students gives a few others a new clash. NoClash counts a new clash as three normal ones, so it avoids them when it can. It always shows how many students would get one.
+Quizzes, midterms and finals each have their own period, from the first exam of that type to the last. An exam can only move to a day in its own period, so a final never moves into midterms. Sometimes a move that helps many students gives a few others a new clash. NoClash counts a new clash as three normal ones, so it avoids them when it can. It always shows how many students would get one.
 
-Beam search is fast, but it does not always find the best plan. For the sample schedule, a test checks every possible pair of moves and confirms that the two-move plan is the best one.
+Beam search is fast, but it does not always find the best plan. For the finals in the sample schedule, a test checks every possible pair of moves and confirms that the two-move plan is the best one.
 
 ## Limits
 

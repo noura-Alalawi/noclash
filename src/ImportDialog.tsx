@@ -40,7 +40,7 @@ export function ImportDialog({ ref, onLoad }: Props) {
           Exams
           <input type="file" name="exams" accept=".csv,text/csv" required />
         </label>
-        <pre>{`course,title,date,study_hours,prep_days
+        <pre>{`course,type,date,study_hours,prep_days
 Databases,Final,2027-05-26,12,4`}</pre>
 
         <label>
@@ -49,6 +49,7 @@ Databases,Final,2027-05-26,12,4`}</pre>
         </label>
         <pre>{`student_id,course
 S1,Databases`}</pre>
+        <p>The exam type is Quiz, Midterm or Final.</p>
         <p>Use made-up student numbers. Names are not needed.</p>
 
         {error && (

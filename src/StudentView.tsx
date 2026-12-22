@@ -9,7 +9,7 @@ interface Props extends ViewProps {
   onChange: (courses: string[]) => void;
 }
 
-export function StudentView({ exams, original, profiles, settings, examDays, locked, score, courses, onChange }: Props) {
+export function StudentView({ exams, original, profiles, settings, periods, locked, score, courses, onChange }: Props) {
   const allCourses = [...new Set(exams.map((e) => e.course))].sort();
   const mine = exams.filter((e) => courses.includes(e.course));
   const days = [...new Set(mine.map((e) => e.date))]
@@ -78,13 +78,13 @@ export function StudentView({ exams, original, profiles, settings, examDays, loc
               movable: day.exams.filter((e) => !locked.has(e.id)),
               profiles,
               settings,
-              examDays,
+              periods,
               keepFree: courses,
             });
             const problem =
               `I have ${names} on ${formatDate(day.date)}. ` +
               `${students(affected)} ${affected === 1 ? 'has' : 'have'} two exams that day.`;
-            const text = suggestion && requestMessage(problem, suggestion, score.clashingStudents);
+            const text = suggestion && requestMessage(problem, suggestion);
             return (
               <section key={day.date}>
                 <h2>
@@ -96,7 +96,7 @@ export function StudentView({ exams, original, profiles, settings, examDays, loc
                       The best single change is to move {examName(suggestion.exam)} to{' '}
                       <mark>{formatDate(suggestion.to)}</mark>.
                     </p>
-                    <p>{describeEffect(suggestion, score.clashingStudents)}</p>
+                    <p>{describeEffect(suggestion)}</p>
                     <RequestMessage key={text} text={text} />
                   </>
                 ) : (

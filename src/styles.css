@@ -57,7 +57,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 2rem clamp(1rem, 3vw, 2.5rem)
 
 .summary { display: grid; gap: 0.75rem; margin-bottom: 1.75rem; }
 h1 {
-  max-width: 24ch;
+  max-width: 26ch;
   font-size: clamp(1.9rem, 4vw, 3.25rem);
   font-weight: 750;
   font-stretch: 112%;
@@ -68,6 +68,11 @@ h1 {
 }
 h2 { font-size: 1.25rem; line-height: 1.2; }
 h3 { font-size: 1rem; }
+
+.types { display: flex; gap: 1.25rem; }
+.types button { padding: 0.25rem 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--ink); font-size: 1.125rem; }
+.types button[aria-pressed='true'] { border-color: var(--red); }
+.types button:disabled { opacity: 0.45; cursor: default; }
 
 .steps { display: flex; flex-wrap: wrap; gap: 0.4rem; border: 0; margin-top: 0.75rem; }
 .steps legend { margin-bottom: 0.5rem; font-weight: 600; }

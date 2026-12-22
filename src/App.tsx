@@ -2,13 +2,21 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar } from './Calendar';
 import { ImportDialog } from './ImportDialog';
 import { formatDate } from './core/dates';
-import { buildProfiles, DEFAULT_SETTINGS, type Exam, type Enrollment, type Profile } from './core/model';
-import { candidateDates, examPeriod, moveExam, newClashes, optimize } from './core/optimize';
+import {
+  buildProfiles,
+  DEFAULT_SETTINGS,
+  EXAM_TYPES,
+  type Enrollment,
+  type Exam,
+  type ExamType,
+  type Profile,
+} from './core/model';
+import { candidateDates, examPeriods, inPeriod, moveExam, newClashes, optimize } from './core/optimize';
 import { SAMPLE_EXAMS, SAMPLE_ENROLLMENTS } from './core/sample';
 import { scoreSchedule } from './core/score';
 import { StudentView } from './StudentView';
 import { TeacherView } from './TeacherView';
-import { students } from './text';
+import { examName, PERIOD_NAMES, students } from './text';
 import { VIEWS, type ViewId, type ViewProps } from './views';
 
 const settings = DEFAULT_SETTINGS;
@@ -21,7 +29,7 @@ function sharedDay(target: Exam, all: Exam[], profiles: Profile[]) {
   return all
     .filter((a) => a.date === target.date && a.course !== target.course)
     .map((a) => ({
-      name: `${a.course} ${a.title}`,
+      name: examName(a),
       students: profiles
         .filter((p) => p.courses.includes(a.course) && p.courses.includes(target.course))
         .reduce((sum, p) => sum + p.count, 0),
@@ -41,36 +49,46 @@ export function App() {
   const [base, setBase] = useState(SAMPLE_EXAMS);
   const [locked, setLocked] = useState<ReadonlySet<string>>(new Set());
   const [noNewClashes, setNoNewClashes] = useState(false);
+  /** The office plans one exam type at a time. */
+  const [type, setType] = useState<ExamType>('Final');
   const [step, setStep] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
   const profiles = useMemo(() => buildProfiles(enrollments), [enrollments]);
   const studentCount = useMemo(() => profiles.reduce((sum, p) => sum + p.count, 0), [profiles]);
-  const examDays = useMemo(() => examPeriod(original), [original]);
-  const before = useMemo(() => scoreSchedule(original, profiles, settings), [original, profiles]);
+  const periods = useMemo(() => examPeriods(original), [original]);
+  const examDays = periods[type];
+  const before = useMemo(
+    () => scoreSchedule(inPeriod(original, examDays), profiles, settings),
+    [original, examDays, profiles],
+  );
   const plans = useMemo(
-    () => optimize({ exams: base, profiles, settings, examDays, locked, noNewClashes }),
-    [base, profiles, examDays, locked, noNewClashes],
+    () =>
+      optimize({ exams: inPeriod(base, examDays), profiles, settings, type, examDays, locked, noNewClashes }),
+    [base, profiles, type, examDays, locked, noNewClashes],
   );
 
   const plan = plans[Math.min(step, plans.length - 1)];
+  /** The whole semester with the chosen plan in place. This is what students and teachers see. */
+  const current = useMemo(() => base.map((e) => plan.exams.find((p) => p.id === e.id) ?? e), [base, plan]);
+  const currentScore = useMemo(() => scoreSchedule(current, profiles, settings), [current, profiles]);
   const selected = plan.exams.find((a) => a.id === selectedId) ?? null;
 
   /** For the selected exam: every date it could take, and the clashes that would leave. */
   const options = useMemo(() => {
     if (!selected || locked.has(selected.id)) return new Map<string, number>();
     return new Map(
-      candidateDates(selected, examDays).map((date) => [
+      candidateDates(selected, periods[selected.type]).map((date) => [
         date,
         scoreSchedule(moveExam(plan.exams, selected.id, date), profiles, settings).clashingStudents,
       ]),
     );
-  }, [selected, locked, plan, profiles, examDays]);
+  }, [selected, locked, plan, profiles, periods]);
 
-  const changes = plan.exams.flatMap((now) => {
+  const changes = current.flatMap((now) => {
     const was = original.find((a) => a.id === now.id)!;
-    return was.date === now.date ? [] : [{ was, now }];
+    return now.type !== type || was.date === now.date ? [] : [{ was, now }];
   });
 
   function load(exams: Exam[], rows: Enrollment[], sample: boolean) {
@@ -81,13 +99,22 @@ export function App() {
     setStep(0);
     setSelectedId(null);
     setIsSample(sample);
+    setType([...EXAM_TYPES].reverse().find((t) => exams.some((e) => e.type === t))!);
     setMyCourses(sample ? SAMPLE_COURSES : []);
     setMyExamId(sample ? SAMPLE_TEACHER_EXAM : exams[0].id);
   }
 
   function moveByHand(date: string) {
     if (!selected) return;
-    setBase(moveExam(plan.exams, selected.id, date));
+    setBase(moveExam(current, selected.id, date));
+    setStep(0);
+    setSelectedId(null);
+  }
+
+  function changeType(next: ExamType) {
+    // Keep the plan chosen for this type while the office works on another one.
+    setBase(current);
+    setType(next);
     setStep(0);
     setSelectedId(null);
   }
@@ -120,13 +147,13 @@ export function App() {
   const worseOff = newClashes(before, plan.score, profiles).students;
 
   const shared: ViewProps = {
-    exams: plan.exams,
+    exams: current,
     original,
     profiles,
     settings,
-    examDays,
+    periods,
     locked,
-    score: plan.score,
+    score: currentScore,
   };
 
   return (
@@ -141,7 +168,7 @@ export function App() {
           ))}
         </nav>
         <span className="source">
-          {isSample ? 'Showing an invented finals schedule' : `Showing your files, ${students(studentCount)}`}
+          {isSample ? 'Showing an invented exam schedule' : `Showing your files, ${students(studentCount)}`}
         </span>
         {!isSample && (
           <button className="quiet" onClick={() => load(SAMPLE_EXAMS, SAMPLE_ENROLLMENTS, true)}>
@@ -159,10 +186,22 @@ export function App() {
         {view === 'office' && (
           <>
             <section className="summary">
+              <div className="types" role="group" aria-label="Exam type">
+                {EXAM_TYPES.map((t) => (
+                  <button
+                    key={t}
+                    aria-pressed={t === type}
+                    disabled={periods[t].length === 0}
+                    onClick={() => changeType(t)}
+                  >
+                    {t === 'Quiz' ? 'Quizzes' : `${t}s`}
+                  </button>
+                ))}
+              </div>
               <h1 aria-live="polite">
                 {now === 0
-                  ? `None of the ${studentCount} students have two exams on one day.`
-                  : `${now} of ${studentCount} students have two exams on one day.`}
+                  ? `None of the ${studentCount} students have two exams on one day during ${PERIOD_NAMES[type]}.`
+                  : `${now} of ${studentCount} students have two exams on one day during ${PERIOD_NAMES[type]}.`}
               </h1>
               <p>
                 {changes.length > 0 && `It was ${before.clashingStudents} before the changes below. `}
@@ -228,9 +267,7 @@ export function App() {
               <aside>
                 {selected ? (
                   <section className="detail">
-                    <h2>
-                      {selected.course} {selected.title}
-                    </h2>
+                    <h2>{examName(selected)}</h2>
                     <p>
                       {formatDate(selected.date)}. About {selected.studyHours} hours of study over{' '}
                       {selected.prepDays} {selected.prepDays === 1 ? 'day' : 'days'}.
@@ -273,9 +310,7 @@ export function App() {
                         const others = sharedDay(was, original, profiles);
                         return (
                           <li key={was.id}>
-                            <h3>
-                              {was.course} {was.title}
-                            </h3>
+                            <h3>{examName(was)}</h3>
                             <p className="dates">
                               <s>{formatDate(was.date)}</s> <mark>{formatDate(moved.date)}</mark>
                             </p>
@@ -290,7 +325,7 @@ export function App() {
                     </ul>
                     {(changes.length > 0 || locked.size > 0 || base.some((a) => a.earliest)) && (
                       <button className="quiet" onClick={reset}>
-                        Reset the schedule
+                        Reset the whole schedule
                       </button>
                     )}
                   </section>

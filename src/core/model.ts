@@ -1,7 +1,10 @@
+export const EXAM_TYPES = ['Quiz', 'Midterm', 'Final'] as const;
+export type ExamType = (typeof EXAM_TYPES)[number];
+
 export interface Exam {
   id: string;
   course: string;
-  title: string;
+  type: ExamType;
   /** ISO date, e.g. "2027-02-14". */
   date: string;
   /** Total hours a typical student needs to prepare. */

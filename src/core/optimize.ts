@@ -1,5 +1,5 @@
 import { toDay, toIso, weekday } from './dates';
-import type { Exam, Profile, Settings } from './model';
+import { EXAM_TYPES, type Exam, type ExamType, type Profile, type Settings } from './model';
 import { scoreSchedule, type Score } from './score';
 
 export interface Move {
@@ -20,7 +20,9 @@ export interface OptimizeInput {
   exams: Exam[];
   profiles: Profile[];
   settings: Settings;
-  /** Every date an exam may be held on. */
+  /** Only exams of this type may move. The others still count as clashes. */
+  type: ExamType;
+  /** The dates that exams of this type may be held on. */
   examDays: string[];
   /** Exams that cannot move, for example because a room is booked. */
   locked?: ReadonlySet<string>;
@@ -32,7 +34,7 @@ export interface OptimizeInput {
 }
 
 /**
- * The exam period: every date from the first exam to the last, skipping weekdays
+ * The period for a set of exams: every date from the first exam to the last, skipping weekdays
  * that hold no exam at all. That leaves out the weekend wherever the university is.
  */
 export function examPeriod(exams: Exam[]): string[] {
@@ -44,6 +46,18 @@ export function examPeriod(exams: Exam[]): string[] {
   }
   return period;
 }
+
+export type Periods = Record<ExamType, string[]>;
+
+/** Quizzes, midterms and finals each have their own period, so a final never moves into midterms. */
+export const examPeriods = (exams: Exam[]): Periods =>
+  Object.fromEntries(
+    EXAM_TYPES.map((type) => [type, examPeriod(exams.filter((e) => e.type === type))]),
+  ) as Periods;
+
+/** All exams held between the first and last day of a period, whatever their type. */
+export const inPeriod = (exams: Exam[], days: string[]): Exam[] =>
+  exams.filter((e) => e.date >= days[0] && e.date <= days[days.length - 1]);
 
 /** ISO dates sort correctly as text, so they can be compared directly. */
 export const candidateDates = (exam: Exam, examDays: string[]): string[] =>
@@ -69,13 +83,14 @@ export function newClashes(before: Score, after: Score, profiles: Profile[]) {
  * Beam search over sets of moves.
  *
  * plans[k] is the best plan found with k moves; plans[0] is the schedule as given.
- * The list ends once one more move stops helping. Giving a student a clash they did not
+ * The list ends once one more move stops helping or would leave more students with a clash. Giving a student a clash they did not
  * have costs extra, and noNewClashes forbids it.
  */
 export function optimize({
   exams,
   profiles,
   settings,
+  type,
   examDays,
   locked = new Set(),
   noNewClashes = false,
@@ -87,7 +102,7 @@ export function optimize({
   if (exams.length === 0) return [start];
 
   const options = exams
-    .filter((a) => !locked.has(a.id))
+    .filter((a) => a.type === type && !locked.has(a.id))
     .map((a) => ({ id: a.id, from: a.date, dates: candidateDates(a, examDays) }));
 
   const plans = [start];
@@ -120,8 +135,11 @@ export function optimize({
     }
 
     beam = [...next.values()].sort((a, b) => a.cost - b.cost).slice(0, beamWidth);
-    if (beam.length === 0 || beam[0].cost >= plans[depth - 1].cost - 1e-9) break;
-    plans.push(beam[0]);
+    const last = plans[depth - 1];
+    // Less study overload is not worth it if more students end up with a clash.
+    const best = beam.find((p) => p.score.clashingStudents <= last.score.clashingStudents);
+    if (!best || best.cost >= last.cost - 1e-9) break;
+    plans.push(best);
   }
 
   return plans;

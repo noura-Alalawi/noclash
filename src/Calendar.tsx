@@ -69,7 +69,7 @@ export function Calendar(props: Props) {
                       >
                         <strong>{a.course}</strong>
                         <span>
-                          {a.title}
+                          {a.type}
                           {locked.has(a.id) && ', locked'}
                         </span>
                       </button>

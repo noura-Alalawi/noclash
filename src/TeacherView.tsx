@@ -9,7 +9,7 @@ interface Props extends ViewProps {
   onChange: (id: string) => void;
 }
 
-export function TeacherView({ exams, profiles, settings, examDays, locked, score, examId, onChange }: Props) {
+export function TeacherView({ exams, profiles, settings, periods, locked, examId, onChange }: Props) {
   const exam = exams.find((e) => e.id === examId) ?? exams[0];
   const total = profiles.filter((p) => p.courses.includes(exam.course)).reduce((sum, p) => sum + p.count, 0);
   const busy = studentsBusyOn(exam.date, exam, exams, profiles);
@@ -17,12 +17,12 @@ export function TeacherView({ exams, profiles, settings, examDays, locked, score
   const isLocked = locked.has(exam.id);
   const suggestion = isLocked
     ? null
-    : suggestMove({ exams, movable: [exam], profiles, settings, examDays });
+    : suggestMove({ exams, movable: [exam], profiles, settings, periods });
 
   const problem =
     `I teach ${exam.course}. ${busy} of my ${students(total)} ${busy === 1 ? 'has' : 'have'} ` +
     `another exam on ${formatDate(exam.date)}, the same day as ${examName(exam)}.`;
-  const text = suggestion && requestMessage(problem, suggestion, score.clashingStudents);
+  const text = suggestion && requestMessage(problem, suggestion);
 
   return (
     <>
@@ -54,7 +54,7 @@ export function TeacherView({ exams, profiles, settings, examDays, locked, score
         <section>
           <h2>How each day would work for your students</h2>
           <ul className="day-bars">
-            {examDays.map((date) => {
+            {periods[exam.type].map((date) => {
               const count = studentsBusyOn(date, exam, exams, profiles);
               return (
                 <li key={date}>
@@ -82,7 +82,7 @@ export function TeacherView({ exams, profiles, settings, examDays, locked, score
                   Move {examName(exam)} to <mark>{formatDate(suggestion.to)}</mark>. NoClash looks at every
                   student in the schedule, so this may not be the emptiest day for your course alone.
                 </p>
-                <p>{describeEffect(suggestion, score.clashingStudents)}</p>
+                <p>{describeEffect(suggestion)}</p>
                 <RequestMessage key={text} text={text} />
               </>
             ) : (

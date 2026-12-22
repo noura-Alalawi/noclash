@@ -1,5 +1,5 @@
 import { isIsoDate } from './dates';
-import type { Exam, Enrollment } from './model';
+import { EXAM_TYPES, type Enrollment, type Exam } from './model';
 
 function splitLine(line: string): string[] {
   const cells: string[] = [];
@@ -38,12 +38,14 @@ function readRows(text: string, required: string[], file: string) {
 }
 
 export function parseExams(text: string): Exam[] {
-  const columns = ['course', 'title', 'date', 'study_hours', 'prep_days'];
+  const columns = ['course', 'type', 'date', 'study_hours', 'prep_days'];
   return readRows(text, columns, 'The exams file').map(({ row, line }) => {
     const fail = (problem: string): never => {
       throw new Error(`Exams file, line ${line}: ${problem}`);
     };
     if (!row.course) fail('course is empty.');
+    const type = EXAM_TYPES.find((name) => name.toLowerCase() === row.type.toLowerCase());
+    if (!type) return fail(`"${row.type}" is not an exam type. Use Quiz, Midterm or Final.`);
     if (!isIsoDate(row.date)) fail(`"${row.date}" is not a date like 2027-02-14.`);
     const studyHours = Number(row.study_hours);
     if (!(studyHours > 0 && studyHours <= 200)) fail('study_hours must be between 1 and 200.');
@@ -54,7 +56,7 @@ export function parseExams(text: string): Exam[] {
     return {
       id: `a${line}`,
       course: row.course,
-      title: row.title || 'Final',
+      type,
       date: row.date,
       studyHours,
       prepDays,

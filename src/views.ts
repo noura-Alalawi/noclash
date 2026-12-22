@@ -1,4 +1,5 @@
 import type { Exam, Profile, Settings } from './core/model';
+import type { Periods } from './core/optimize';
 import type { Score } from './core/score';
 
 export const VIEWS = [
@@ -15,7 +16,7 @@ export interface ViewProps {
   original: Exam[];
   profiles: Profile[];
   settings: Settings;
-  examDays: string[];
+  periods: Periods;
   locked: ReadonlySet<string>;
   score: Score;
 }
