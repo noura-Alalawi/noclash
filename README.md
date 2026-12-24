@@ -76,6 +76,8 @@ Beam search is fast, but it does not always find the best plan. For the finals i
 
 TypeScript, React, Vite, Vitest, and the Archivo and Source Serif 4 typefaces.
 
-## Use of AI
+## Who made what
 
-Claude (Anthropic) was used to develop the idea and to write the first version of the code, tests, and this README.
+**My part:** The problem comes from my own exams. I decided who the app is for and how each page should work: the shared colour calendar, teacher bookings, blocked days, and office changes with a reason. I tried the site myself, found what was confusing, and asked for changes.
+
+**AI's part:** I used Claude (Anthropic) to help develop the idea and to write the code, including the automated tests.
